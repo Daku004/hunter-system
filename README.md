@@ -18,13 +18,15 @@ Requiere Node 22 (desde 22.12), 24 o 26 en adelante.
 |---|---|
 | `npm install` | Instalar dependencias |
 | `npm run dev` | Desarrollo, en `http://localhost:5173` |
-| `npm run build` | Comprobar tipos y compilar en `dist/` |
+| `npm run build` | Comprobar tipos y compilar en `apps/web/dist/` |
 | `npm run preview` | Servir lo compilado, en `http://localhost:4173` |
 | `npm test` | Pruebas automáticas |
 | `npm run typecheck` | Solo comprobación de tipos |
 | `npm run icons` | Regenerar los iconos |
+| `npm run sheet` | Regenerar la hoja de ilustraciones |
+| `npm run build:core` | Empaquetar el motor común para Android |
 
-Si cambias el código, ejecuta `npm run build` antes de volver a usar `iniciar.bat`: solo compila cuando falta `dist/`.
+Si cambias el código, ejecuta `npm run build` antes de volver a usar `iniciar.bat`: solo compila cuando falta `apps/web/dist/`.
 
 Desarrollo y versión compilada usan puertos distintos, así que **cada una guarda sus propios datos**.
 
@@ -33,7 +35,7 @@ Desarrollo y versión compilada usan puertos distintos, así que **cada una guar
 Los navegadores solo permiten instalar una PWA y usarla sin conexión desde HTTPS (o `localhost`). Abrir la IP de tu ordenador desde el móvil no basta.
 
 1. Ejecuta `npm run build`.
-2. Sube el contenido de `dist/` a un alojamiento estático con HTTPS (GitHub Pages, Netlify, Cloudflare Pages…). Funciona también dentro de una subcarpeta.
+2. Sube el contenido de `apps/web/dist/` a un alojamiento estático con HTTPS (GitHub Pages, Netlify, Cloudflare Pages…). Funciona también dentro de una subcarpeta.
 3. Abre la dirección en el móvil. En Android: menú → «Instalar aplicación». En iPhone: Compartir → «Añadir a pantalla de inicio».
 
 Lo que se publica es solo la aplicación, nunca tus datos.
@@ -67,11 +69,12 @@ HUNTER SYSTEM organiza y registra ejercicio. No diagnostica ni garantiza que una
 
 - **No veo la última versión**: pulsa «Actualizar» en el aviso, o cierra todas las pestañas de la aplicación y vuelve a abrirla.
 - **El puerto 4173 está ocupado**: probablemente ya está iniciada; abre `http://localhost:4173`.
-- **OneDrive va lento**: la carpeta `node_modules` tiene miles de archivos. Mueve el proyecto fuera de OneDrive o borra esa carpeta cuando no lo uses; `npm install` la recupera.
+- **Dónde guardar el proyecto**: fuera de OneDrive. `node_modules` tiene miles de archivos y la sincronización los bloquea.
 - **`npm audit` muestra 4 avisos moderados**: vienen de `glob` y `minimatch`, usados por `vite-plugin-pwa` al compilar. No forman parte de la aplicación. La corrección que propone npm cambia a una versión anterior de ese complemento.
 
 ## Más información
 
 - [Arquitectura](docs/ARQUITECTURA.md)
+- [Propuesta y fases del ecosistema con Android](docs/PROPUESTA-ECOSISTEMA.md)
 - [Reglas de adaptación mensual](docs/ADAPTACION.md)
 - [Hoja de ilustraciones](docs/ilustraciones.html): figuras propias, dibujadas por código. No se usan imágenes ni personajes de terceros.

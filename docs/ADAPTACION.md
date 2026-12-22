@@ -1,6 +1,6 @@
 # Reglas de adaptación mensual
 
-Código en `src/adaptation/ruleEngine.ts`. Son reglas fijas: los mismos datos dan siempre la misma propuesta, y cada cambio explica su motivo. Nada se aplica sin tu aprobación.
+Código en `packages/core/src/adaptation/ruleEngine.ts`. Son reglas fijas: los mismos datos dan siempre la misma propuesta, y cada cambio explica su motivo. Nada se aplica sin tu aprobación.
 
 ## 1. Evaluación
 

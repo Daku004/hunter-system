@@ -1,33 +1,46 @@
 # Arquitectura
 
-React 19 + TypeScript + Vite + Tailwind. Datos en IndexedDB (Dexie), validación con zod, gráficas con Recharts, PDF con jsPDF y PWA con `vite-plugin-pwa`. No hay backend.
-
-## Capas
+Un motor común en TypeScript y aplicaciones que lo usan. Hoy existe la web; Android se añadirá sobre el mismo motor ([propuesta](PROPUESTA-ECOSISTEMA.md)). No hay servidor.
 
 ```
-pages, ui        pantallas y componentes
-   ↓
-storage          lectura y escritura en IndexedDB, respaldos
-   ↓
-training, adaptation, arsenal, rpg, stats, pdf     lógica, sin React ni base de datos
-   ↓
-domain, data, lib     esquemas, catálogos y utilidades
+packages/core/        motor común: sin navegador, sin base de datos
+apps/web/             aplicación web instalable (React, Vite, Tailwind, Dexie)
+spec/golden/          resultados de referencia
+docs/                 documentación
 ```
 
-La lógica recibe datos y devuelve datos. Por eso se prueba sin navegador.
+## Motor (`packages/core/src`)
 
 | Carpeta | Contenido |
 |---|---|
-| `src/domain` | Esquemas zod (origen de todos los tipos) y etiquetas en español |
-| `src/data` | Catálogo de ejercicios y de equipamiento |
-| `src/arsenal` | Inventario: qué ejercicios permite un gimnasio y qué cargas son posibles |
-| `src/training` | Selección, dosis, cargas, calendario y generador del programa |
-| `src/adaptation` | Rendimiento, evaluación y propuesta mensual |
-| `src/rpg` | Experiencia, niveles, rangos, misiones y logros |
-| `src/stats` | Estadísticas |
-| `src/illustrations` | Figuras: poses → cinemática inversa → SVG o PDF |
-| `src/pdf` | Exportación del plan (A4 y móvil) |
-| `src/storage` | Base de datos, acciones, Arsenal y respaldos |
+| `domain` | Esquemas zod (origen de todos los tipos), valores por defecto y etiquetas |
+| `data` | Catálogo de ejercicios y de equipamiento |
+| `arsenal` | Inventario: qué ejercicios permite un gimnasio y qué cargas son posibles |
+| `training` | Selección, dosis, cargas, calendario y generador |
+| `adaptation` | Rendimiento, evaluación y propuesta mensual |
+| `rules` | Acciones: planes, sesiones, series, gimnasios, notas y objetivos |
+| `rpg`, `stats` | Experiencia, rangos, misiones, logros y estadísticas |
+| `illustrations` | Figuras: poses → líneas y círculos |
+| `transfer` | Formato y validación de respaldos |
+
+Tres normas:
+
+1. **No lee ni guarda.** Recibe datos y devuelve datos.
+2. **No mira el reloj ni inventa identificadores.** Cada plataforma se los da en `Env` (`now`, `today`, `id`).
+3. **El orden de los datos de entrada no cambia el resultado.**
+
+`npm run build:core` genera `packages/core/dist/hunter-core.js`, un solo archivo para Android.
+
+## Web (`apps/web/src`)
+
+`storage/actions.ts` y `storage/arsenal.ts` siguen siempre el mismo camino: leer de IndexedDB, aplicar una regla del motor y guardar. **Ninguna pantalla ni acción decide pesos, series o recompensas.** `pdf` exporta el plan; `ui` y `pages` son la interfaz.
+
+## Pruebas de equivalencia
+
+- `spec/golden/engine.json`: 169 casos del motor. Se comparan en Node y en QuickJS, el motor JavaScript previsto para Android.
+- `spec/golden/actions.json`: un ciclo completo de uso con la base de datos.
+
+Si fallan, ha cambiado un resultado. Cuando sea a propósito, actualízalos con `UPDATE_GOLDEN=1 npx vitest run golden` y revisa la diferencia en git.
 
 ## Decisiones
 
@@ -43,17 +56,17 @@ La lógica recibe datos y devuelve datos. Por eso se prueba sin navegador.
 
 Dexie está en la versión 2, que añadió `gyms`, `customGear` y `tempStatus`. La migración convierte el equipo del perfil antiguo en un gimnasio. Los respaldos llevan versión propia (2) y aceptan los de versión 1.
 
-Al cambiar un esquema: sube la versión de Dexie con su migración, sube `BACKUP_VERSION` si cambia el formato y añade un caso a `tests/storage.test.ts`.
+Al cambiar un esquema: sube la versión de Dexie con su migración, sube `BACKUP_VERSION` si cambia el formato y añade un caso a `apps/web/tests/storage.test.ts`.
 
 ## Añadir un ejercicio
 
-1. Añádelo a `src/data/exercises.ts`.
-2. Indica el equipo específico en `NEEDS` (`src/data/equipment.ts`) si no basta con el genérico.
-3. Crea su pose en `src/illustrations/poses.ts`.
+1. Añádelo a `packages/core/src/data/exercises.ts`.
+2. Indica el equipo específico en `NEEDS` (`packages/core/src/data/equipment.ts`) si no basta con el genérico.
+3. Crea su pose en `packages/core/src/illustrations/poses.ts`.
 4. Ejecuta `npm test`: el catálogo comprueba que los datos y las ilustraciones estén completos.
 
-`docs/ilustraciones.html` se regenera con `npx vitest run --config scripts/sheet.config.ts`.
+`docs/ilustraciones.html` se regenera con `npm run sheet`.
 
 ## Cambiar el motor de adaptación
 
-`AdaptationEngine` (`src/adaptation/types.ts`) define `analyze` y `propose`. La aplicación usa `defaultEngine`, basado en reglas locales. Otro motor solo tiene que cumplir esa interfaz.
+`AdaptationEngine` (`packages/core/src/adaptation/types.ts`) define `analyze` y `propose`. La aplicación usa `defaultEngine`, basado en reglas locales. Otro motor solo tiene que cumplir esa interfaz.

@@ -1,6 +1,6 @@
 # Propuesta técnica: ecosistema HUNTER SYSTEM
 
-Estado: **pendiente de aprobación**. Fecha: 22/12/2026. No se ha cambiado código de la aplicación.
+Estado: **aprobada** el 22/12/2026. Fases 0 y 1 terminadas; sigue la fase 2. Las secciones 2 y 3 describen el proyecto antes de empezar.
 
 ## 1. Resumen
 
