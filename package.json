@@ -3,38 +3,23 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Compañero personal de entrenamiento con progresión RPG. PWA local y sin conexión.",
+  "description": "Compañero personal de entrenamiento con progresión RPG. Motor común y aplicaciones.",
+  "workspaces": ["packages/*", "apps/web"],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "dev": "npm run dev -w @hunter/web",
+    "build": "npm run typecheck && npm run build -w @hunter/web",
+    "preview": "npm run preview -w @hunter/web",
+    "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p apps/web",
     "test": "vitest run",
-    "icons": "node scripts/make-icons.mjs"
-  },
-  "dependencies": {
-    "@fontsource/barlow": "^5.3.1",
-    "@fontsource/chakra-petch": "^5.3.1",
-    "dexie": "^4.4.7",
-    "dexie-react-hooks": "^4.4.0",
-    "jspdf": "^4.2.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8",
-    "recharts": "^3.11.3",
-    "zod": "^4.6.7"
+    "build:core": "npm run build -w @hunter/core",
+    "sheet": "npm run sheet -w @hunter/core",
+    "icons": "npm run icons -w @hunter/web"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.4.0",
-    "fake-indexeddb": "^6.2.9",
-    "tailwindcss": "^4.3.5",
+    "quickjs-emscripten": "^0.32.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   }
 }

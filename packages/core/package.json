@@ -1,0 +1,13 @@
+{
+  "name": "@hunter/core",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Motor común de HUNTER SYSTEM: datos, reglas, progresión y validación. Sin navegador ni base de datos.",
+  "exports": { "./testing/*": "./testing/*.ts", "./*": "./src/*.ts" },
+  "scripts": {
+    "build": "vite build",
+    "sheet": "vitest run --config sheet.config.ts"
+  },
+  "dependencies": { "zod": "^4.6.7" }
+}
