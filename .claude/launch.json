@@ -1,0 +1,4 @@
+{ "version": "0.0.1", "configurations": [
+  { "name": "dev", "runtimeExecutable": "C:\\Users\\Usuario\\tools\\node\\node.exe", "runtimeArgs": ["node_modules/vite/bin/vite.js", "--port", "5173", "--strictPort"], "port": 5173 },
+  { "name": "preview", "runtimeExecutable": "C:\\Users\\Usuario\\tools\\node\\node.exe", "runtimeArgs": ["node_modules/vite/bin/vite.js", "preview", "--port", "4173", "--strictPort"], "port": 4173 }
+] }
