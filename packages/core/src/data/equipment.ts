@@ -70,6 +70,8 @@ export const GEAR: Gear[] = [
   g('balon-medicinal', 'Balón medicinal', 'Medicine Ball', 'funcional', 'Balón'), g('cuerdas-batalla', 'Cuerdas de batalla', 'Battle Ropes', 'funcional', 'Cuerdas'),
   g('rueda-abdominal', 'Rueda abdominal', 'Ab Wheel', 'funcional', 'Rueda'), g('trineo', 'Trineo', 'Sled', 'funcional', 'Trineo'),
 ]
+/** Puntos de partida al configurar el primer gimnasio. */
+export const GEAR_PRESETS: [string, string[]][] = [['Gimnasio completo', GEAR.filter((x) => x.category !== 'funcional' && x.id !== 'straps').map((x) => x.id)], ['Mancuernas en casa', ['mancuernas', 'banco-ajustable']], ['Bandas en casa', ['bandas']], ['Solo peso corporal', []]]
 export const GEAR_MAP = new Map(GEAR.map((x) => [x.id, x]))
 
 const BAR = [['barra-olimpica'], ['discos']], CURL_BAR = [['barra-ez', 'barra-olimpica'], ['discos']]

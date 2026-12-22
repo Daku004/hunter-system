@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.app)
     alias(libs.plugins.compose)
+    alias(libs.plugins.serialization)
 }
 
 android {

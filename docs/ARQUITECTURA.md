@@ -1,6 +1,6 @@
 # Arquitectura
 
-Un motor común en TypeScript y aplicaciones que lo usan. Hoy existe la web; Android se añadirá sobre el mismo motor ([propuesta](PROPUESTA-ECOSISTEMA.md)). No hay servidor.
+Un motor común en TypeScript y aplicaciones que lo usan. Existen la web y Android ([ANDROID.md](ANDROID.md)), que hoy sirve para entrenar y transferir. No hay servidor.
 
 ```
 packages/core/        motor común: sin navegador, sin base de datos
@@ -29,7 +29,7 @@ Tres normas:
 2. **No mira el reloj ni inventa identificadores.** Cada plataforma se los da en `Env` (`now`, `today`, `id`).
 3. **El orden de los datos de entrada no cambia el resultado.**
 
-`npm run build:core` genera `packages/core/dist/hunter-core.js`, un solo archivo para Android.
+`src/host` y `src/bridge.ts` son la puerta para plataformas que no son JavaScript: devuelven pantallas ya resueltas y qué guardar. `npm run build:core` genera `packages/core/dist/hunter-core.js`, un solo archivo para Android.
 
 ## Web (`apps/web/src`)
 
@@ -37,7 +37,7 @@ Tres normas:
 
 ## Pruebas de equivalencia
 
-- `spec/golden/engine.json`: 169 casos del motor. Se comparan en Node y en QuickJS, el motor JavaScript previsto para Android.
+- `spec/golden/engine.json`: 169 casos del motor. Se comparan en Node y en QuickJS, el motor JavaScript de Android.
 - `spec/golden/actions.json`: un ciclo completo de uso con la base de datos.
 
 Si fallan, ha cambiado un resultado. Cuando sea a propósito, actualízalos con `UPDATE_GOLDEN=1 npx vitest run golden` y revisa la diferencia en git.

@@ -1,0 +1,188 @@
+package app.hunter.system.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.hunter.core.Engine
+import app.hunter.system.HunterModel
+import app.hunter.system.R
+import app.hunter.system.readable
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+
+/** Los mismos colores y letras que la web. */
+object Ink {
+    val void = Color(0xFF070A14); val panel = Color(0xFF0D1426); val raise = Color(0xFF141D36); val edge = Color(0xFF263459)
+    val text = Color(0xFFEEF3FF); val dim = Color(0xFFA3B1D3); val arc = Color(0xFF38B6FF); val arcane = Color(0xFFA78BFF)
+    val good = Color(0xFF4ADE9B); val warn = Color(0xFFFFC65C); val bad = Color(0xFFFF7B8A); val onArc = Color(0xFF04101F); val field = Color(0xFF070C1A); val picked = Color(0xFF12305A)
+}
+private val Barlow = FontFamily(Font(R.font.barlow_regular), Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_bold, FontWeight.Bold))
+val Chakra = FontFamily(Font(R.font.chakra_petch_semibold, FontWeight.SemiBold))
+private fun body(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(fontFamily = Barlow, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+private fun display(size: Int, line: Int) = TextStyle(fontFamily = Chakra, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight.SemiBold)
+private val Letters = Typography(
+    headlineLarge = display(28, 34), headlineMedium = display(24, 30), headlineSmall = display(22, 28), titleLarge = display(20, 26), titleMedium = display(18, 24), titleSmall = display(16, 22),
+    bodyLarge = body(17, 25), bodyMedium = body(16, 23), bodySmall = body(14, 20), labelLarge = display(16, 20), labelMedium = body(14, 18, FontWeight.Medium), labelSmall = body(13, 17),
+)
+private val Colors = darkColorScheme(
+    background = Ink.void, surface = Ink.void, surfaceContainer = Ink.panel, surfaceContainerLow = Ink.panel, surfaceContainerHigh = Ink.raise, surfaceContainerHighest = Ink.raise, surfaceVariant = Ink.raise, outline = Ink.edge, outlineVariant = Ink.edge,
+    onBackground = Ink.text, onSurface = Ink.text, onSurfaceVariant = Ink.dim, primary = Ink.arc, onPrimary = Ink.onArc, secondary = Ink.arcane, secondaryContainer = Ink.picked, onSecondaryContainer = Ink.text, error = Ink.bad,
+    inverseSurface = Ink.raise, inverseOnSurface = Ink.text,
+)
+@Composable fun HunterTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = Colors, typography = Letters) { CompositionLocalProvider(LocalTextStyle provides Letters.bodyMedium, LocalContentColor provides Ink.text, content = content) }
+
+val LocalModel = staticCompositionLocalOf<HunterModel> { error("Falta el modelo") }
+val reader = Json { ignoreUnknownKeys = true }
+class Loaded<T>(val value: T?)
+/**
+ * Lo que muestra una pantalla según el motor. Se vuelve a pedir con cada dato guardado y mientras tanto
+ * se mantiene lo anterior. Es null hasta la primera respuesta; `Loaded(null)` significa que no hay nada.
+ */
+@Composable inline fun <reified T> load(name: String, input: JsonObject = Engine.NOTHING, key: Any? = null): Loaded<T>? {
+    val model = LocalModel.current; val revision by model.hunter.revision.collectAsState(); val day = model.resumed
+    var out by remember(name, key) { mutableStateOf<Loaded<T>?>(null) }
+    LaunchedEffect(name, input, key, revision, day) {
+        try { val json = model.hunter.view(name, input); out = Loaded(if (json is JsonNull) null else reader.decodeFromJsonElement<T>(json)) }
+        catch (e: CancellationException) { throw e } catch (e: Exception) { model.say(readable(e)) }
+    }
+    return out
+}
+
+private val paths = mapOf(
+    "home" to "M3 11 12 4l9 7M6 9.5V20h12V9.5M10 20v-6h4v6", "plan" to "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4", "more" to "M5 12h.01M12 12h.01M19 12h.01", "check" to "m5 12 5 5 9-10", "x" to "M6 6l12 12M18 6 6 18",
+    "plus" to "M12 5v14M5 12h14", "minus" to "M5 12h14", "left" to "m15 5-7 7 7 7", "right" to "m9 5 7 7-7 7", "swap" to "M4 8h14l-4-4M20 16H6l4 4", "up" to "m6 14 6-6 6 6", "down" to "m6 10 6 6 6-6",
+    "share" to "M12 15V4m-4 4 4-4 4 4M5 13v7h14v-7", "gear" to "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2",
+    "clock" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2", "play" to "M7 4v16l13-8z", "alert" to "M12 4 2.5 20h19zM12 10v5M12 17.5v.01",
+)
+@Composable fun Icon(name: String, size: Dp = 22.dp, color: Color = LocalContentColor.current) {
+    val path = remember(name) { PathParser().parsePathString(paths.getValue(name)).toPath() }
+    Canvas(Modifier.size(size)) { scale(this.size.width / 24f, pivot = Offset.Zero) { drawPath(path, color, style = Stroke(if (name == "more") 3f else 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
+}
+
+@Composable fun Heading(text: String, style: TextStyle = MaterialTheme.typography.titleMedium) = Text(text, Modifier.semantics { heading() }, style = style)
+@Composable fun Dim(text: String, modifier: Modifier = Modifier, small: Boolean = false) = Text(text, modifier, color = Ink.dim, style = if (small) MaterialTheme.typography.bodySmall else LocalTextStyle.current)
+
+@Composable fun Panel(title: String? = null, modifier: Modifier = Modifier, hot: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val cut = CutCornerShape(topStart = 14.dp, bottomEnd = 14.dp)
+    Column(
+        modifier.fillMaxWidth().border(BorderStroke(1.dp, Brush.linearGradient(if (hot) listOf(Ink.arc, Color(0xFF2B5A9C), Ink.arcane) else listOf(Color(0xFF4A6BB8), Ink.edge, Ink.edge, Color(0xFF5D4AA8)))), cut).background(Ink.panel, cut).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) { if (title != null) Heading(title); content() }
+}
+
+enum class Kind { Main, Normal, Ghost, Danger }
+@Composable fun Action(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: Kind = Kind.Normal, enabled: Boolean = true, icon: String? = null, tall: Boolean = true, description: String? = null) {
+    val color = when (kind) { Kind.Main -> Ink.onArc; Kind.Normal -> Ink.text; Kind.Ghost -> Ink.dim; Kind.Danger -> Ink.bad }
+    Button(
+        onClick, modifier.heightIn(min = if (tall) 56.dp else 48.dp).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier), enabled, RoundedCornerShape(3.dp),
+        ButtonDefaults.buttonColors(if (kind == Kind.Main) Ink.arc else if (kind == Kind.Ghost) Color.Transparent else Ink.raise, color, Ink.panel, Ink.dim.copy(alpha = .55f)), null,
+        if (kind == Kind.Main || kind == Kind.Ghost) null else BorderStroke(1.dp, Ink.edge), PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        if (icon != null) Icon(icon, 20.dp)
+        if (icon != null && label.isNotEmpty()) Spacer(Modifier.width(8.dp))
+        if (label.isNotEmpty()) Text(label, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable fun Meter(value: Int, max: Int, label: String, color: Color = Ink.arc) = LinearProgressIndicator({ if (max > 0) (value.toFloat() / max).coerceIn(0f, 1f) else 0f }, Modifier.fillMaxWidth().height(6.dp).semantics { contentDescription = label }, color, Ink.edge, StrokeCap.Butt, 0.dp) {}
+
+@Composable fun Note(n: Notice, content: @Composable ColumnScope.() -> Unit = {}) {
+    val color = when (n.tone) { "bad" -> Ink.bad; "warn" -> Ink.warn; else -> Ink.arc }
+    Row(Modifier.fillMaxWidth().border(1.dp, color.copy(alpha = .55f)).background(Color(0xFF0A1122)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon("alert", color = color); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(n.text); content() }
+    }
+}
+
+@Composable fun Chip(label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String = "", single: Boolean = false, tone: Color = Ink.arc, center: Boolean = false) =
+    Row(modifier.heightIn(min = 48.dp).background(if (!on) Ink.raise else if (tone == Ink.bad) Color(0xFF3A1622) else Ink.picked, RoundedCornerShape(3.dp)).border(1.dp, if (on) tone else Ink.edge, RoundedCornerShape(3.dp)).selectable(on, role = if (single) Role.RadioButton else Role.Checkbox, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Arrangement.spacedBy(8.dp, if (center) Alignment.CenterHorizontally else Alignment.Start), Alignment.CenterVertically) { Text(label); if (detail.isNotEmpty()) Dim(detail, small = true) }
+
+/** Opción única con explicación debajo. */
+@Composable fun TallChoice(label: String, detail: String, on: Boolean, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().background(if (on) Ink.picked else Ink.raise, RoundedCornerShape(3.dp)).border(1.dp, if (on) Ink.arc else Ink.edge, RoundedCornerShape(3.dp)).selectable(on, role = Role.RadioButton, onClick = onClick).padding(12.dp), Arrangement.spacedBy(12.dp)) {
+    RadioButton(on, null); Column { Text(label, fontWeight = FontWeight.Medium); if (detail.isNotEmpty()) Dim(detail) }
+}
+
+@Composable fun Chips(options: List<Option>, chosen: List<String>, single: Boolean = true, onPick: (String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    options.forEach { o -> Chip(o.name, o.id in chosen, { onPick(o.id) }, detail = o.detail, single = single) }
+}
+
+@Composable fun Group(label: String, hint: String? = null, error: String? = null, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(label, fontWeight = FontWeight.Medium); if (hint != null) Dim(hint, small = true)
+    Spacer(Modifier.height(2.dp)); content()
+    if (!error.isNullOrEmpty()) Text(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.bad, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable fun Input(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String? = null, error: String? = null, keyboard: KeyboardType = KeyboardType.Text, max: Int = 40, lines: Int = 1) = OutlinedTextField(
+    value, { if (it.length <= max) onChange(it) }, modifier.fillMaxWidth().then(if (!error.isNullOrEmpty()) Modifier.semantics { error(error) } else Modifier), label = { Text(label) }, isError = !error.isNullOrEmpty(), singleLine = lines == 1, minLines = lines,
+    supportingText = (error?.ifEmpty { null } ?: hint)?.let { { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = keyboard), shape = RoundedCornerShape(3.dp),
+    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Ink.field, unfocusedContainerColor = Ink.field, errorContainerColor = Ink.field, unfocusedBorderColor = Ink.edge),
+)
+
+@Composable fun Bullets(items: List<String>, numbered: Boolean = false) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { items.forEachIndexed { i, x -> Row { Text(if (numbered) "${i + 1}." else "•", Modifier.width(24.dp), color = Ink.dim); Text(x) } } }
+
+@Composable fun Folding(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { stateDescription = if (open) "Abierto" else "Cerrado" }.clickable(role = Role.Button) { open = !open }, verticalAlignment = Alignment.CenterVertically) { Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium); Icon(if (open) "up" else "down", color = Ink.dim) }
+        if (open) content()
+    }
+}
+/** Pantalla con cabecera y contenido desplazable. */
+@Composable fun Page(title: String, sub: String? = null, back: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) { if (back != null) Action("", back, kind = Kind.Ghost, icon = "left", tall = false, description = "Volver"); Heading(title, MaterialTheme.typography.headlineMedium) }
+    if (sub != null) Dim(sub); content()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun Sheet(title: String, onClose: () -> Unit, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.panel, contentColor = Ink.text) {
+    Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Heading(title, MaterialTheme.typography.titleLarge) }; Action("", onClose, kind = Kind.Ghost, icon = "x", tall = false, description = "Cerrar") }
+    Column((if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+}
+@Composable fun Confirm(title: String, body: String, action: String, onNo: () -> Unit, danger: Boolean = false, onYes: () -> Unit) = AlertDialog(
+    onNo, { Action(action, onYes, kind = if (danger) Kind.Danger else Kind.Main, tall = false) }, dismissButton = { Action("Cancelar", onNo, kind = Kind.Ghost, tall = false) },
+    title = { Text(title) }, text = { Text(body) }, containerColor = Ink.panel, titleContentColor = Ink.text, textContentColor = Ink.dim, shape = CutCornerShape(topStart = 14.dp, bottomEnd = 14.dp),
+)
+@Composable fun OneLine(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current) = Text(text, modifier, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -1,6 +1,6 @@
 # Propuesta técnica: ecosistema HUNTER SYSTEM
 
-Estado: **aprobada** el 22/12/2026. Fases 0, 1 y 2 terminadas. La fase 3 está construida y probada en emulador; falta medir en un teléfono real ([ANDROID.md](ANDROID.md)). Lo construido en la fase 2 está en [TRANSFERENCIA.md](TRANSFERENCIA.md). Las secciones 2 y 3 describen el proyecto antes de empezar.
+Estado: **aprobada** el 22/12/2026. Fases 0, 1 y 2 terminadas. Las fases 3 y 4 están construidas y probadas en emulador; la 3, además, medida en un teléfono. Falta una sesión completa en un teléfono real ([ANDROID.md](ANDROID.md)). El temporizador usa una alarma exacta en lugar del servicio en primer plano de la sección 9. Lo construido en la fase 2 está en [TRANSFERENCIA.md](TRANSFERENCIA.md). Las secciones 2 y 3 describen el proyecto antes de empezar.
 
 ## 1. Resumen
 

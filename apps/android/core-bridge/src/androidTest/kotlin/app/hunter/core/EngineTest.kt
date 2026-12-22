@@ -22,10 +22,10 @@ class EngineTest {
 
     @Test fun los_avisos_del_motor_llegan_en_texto() {
         Engine(assets).use { engine ->
-            val e = assertThrows(EngineException::class.java) { runBlocking { engine.call("no-existe") } }
+            val e = assertThrows(EngineException::class.java) { runBlocking { engine.view("no-existe") } }
             assertEquals("Operación desconocida: no-existe", e.message)
             // Tras un aviso, el motor sigue funcionando.
-            assertTrue("exercises" in runBlocking { engine.call("info") }.toString())
+            assertTrue("exercises" in runBlocking { engine.info() }.toString())
         }
     }
 }

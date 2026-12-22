@@ -6,7 +6,8 @@ import { changeWeekdays, proposeFresh, saveProfile } from '@/storage/actions'
 import { attempt, say } from '@/ui/noticeQueue'
 import { displayValue, fromUnit } from '@hunter/core/lib/units'
 import { setupGym } from '@/storage/arsenal'
-import { GEAR } from '@hunter/core/data/equipment'
+import { GEAR_PRESETS } from '@hunter/core/data/equipment'
+import { profileErrors } from '@hunter/core/rules/profile'
 import { GearChecklist } from '@/ui/Gear'
 import { useData } from '@/ui/data'
 import { Chips, Field, Icon, Modal, Panel, Warn } from '@/ui/kit'
@@ -18,7 +19,6 @@ const BLANK: Draft = {
   alias: '', age: 0, unit: 'kg', experience: 'principiante', trainingMonths: 0, structuredBefore: false, goals: [], priorityMuscles: [], trainingDays: [], sessionMinutes: 60,
   equipment: [], limitations: {}, limitationNotes: '', avoidTags: [], avoidExercises: [], preferExercises: [],
 }
-const PRESETS: [string, string[]][] = [['Gimnasio completo', GEAR.filter((g) => g.category !== 'funcional' && g.id !== 'straps').map((g) => g.id)], ['Mancuernas en casa', ['mancuernas', 'banco-ajustable']], ['Bandas en casa', ['bandas']], ['Solo peso corporal', []]]
 const STEPS = ['Identidad', 'Experiencia', 'Objetivos', 'Disponibilidad', 'Límites y gustos']
 const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x) => b.includes(x))
 
@@ -39,13 +39,7 @@ export function Setup() {
   const num = (s: string) => (s.trim() === '' ? undefined : Number(s.replace(',', '.')))
 
   const ageN = num(age), hN = num(height), wN = num(weight), wKg = wN == null ? undefined : fromUnit(wN, d.unit)
-  const err = {
-    alias: d.alias.trim() ? '' : 'Escribe un nombre o alias.',
-    age: ageN != null && Number.isInteger(ageN) && ageN >= 13 && ageN <= 100 ? '' : 'Indica una edad entre 13 y 100 años.',
-    height: hN == null || (hN >= 100 && hN <= 250) ? '' : 'Indica la estatura en centímetros, entre 100 y 250.',
-    weight: wKg == null || (wKg >= 30 && wKg <= 350) ? '' : 'Revisa el peso y la unidad.',
-    goals: d.goals.length ? '' : 'Elige al menos un objetivo.', days: d.trainingDays.length ? (d.trainingDays.length > 6 ? 'Deja al menos un día libre para recuperarte.' : '') : 'Elige al menos un día.',
-  }
+  const err = profileErrors({ ...d, age: ageN, heightCm: hN, bodyWeightKg: wKg })
   const bad = [!!(err.alias || err.age || err.height || err.weight), false, !!err.goals, !!err.days, false]
   const show = (e: string) => (tried ? e : undefined)
 
@@ -108,7 +102,7 @@ export function Setup() {
             <Group label="Tiempo por sesión"><Chips label="Tiempo por sesión" value={[d.sessionMinutes]} onChange={([v]) => set('sessionMinutes', v)} options={[30, 45, 60, 75, 90].map((n) => ({ value: n, label: `${n} min` }))} /></Group>
             {first ? <>
               <Group label="Equipo disponible" hint="Empieza por una opción y quita o añade lo que corresponda. El plan solo usará lo que marques.">
-                <Chips label="Equipo habitual" value={PRESETS.filter(([, e]) => same(e, gear)).map(([n]) => n)} onChange={([v]) => { setGear([...PRESETS.find(([n]) => n === v)![1]]); setGymName(v.includes('completo') ? 'Gimnasio principal' : 'Casa') }} options={PRESETS.map(([n]) => ({ value: n, label: n }))} />
+                <Chips label="Equipo habitual" value={GEAR_PRESETS.filter(([, e]) => same(e, gear)).map(([n]) => n)} onChange={([v]) => { setGear([...GEAR_PRESETS.find(([n]) => n === v)![1]]); setGymName(v.includes('completo') ? 'Gimnasio principal' : 'Casa') }} options={GEAR_PRESETS.map(([n]) => ({ value: n, label: n }))} />
                 <div className="mt-3"><GearChecklist value={gear} onChange={setGear} /></div>
               </Group>
               <Field label="Nombre de este gimnasio" hint="Después podrás crear más y configurar pesos e incrementos en el Arsenal."><input className="field" maxLength={60} value={gymName} onChange={(e) => setGymName(e.target.value)} /></Field>

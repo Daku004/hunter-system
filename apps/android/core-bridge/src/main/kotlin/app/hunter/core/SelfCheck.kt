@@ -2,7 +2,6 @@ package app.hunter.core
 
 import android.content.res.AssetManager
 import android.system.Os
-import java.security.MessageDigest
 import kotlin.time.measureTimedValue
 import kotlinx.serialization.json.Json
 
@@ -20,8 +19,8 @@ class SelfCheck(private val assets: AssetManager) {
         Os.setenv("TZ", "UTC", true) // Los casos de referencia se generaron en UTC.
         try {
             Engine(assets).use { engine ->
-                val start = measureTimedValue { engine.call("info") }
-                engine.load("hunter-check.js")
+                val start = measureTimedValue { engine.info() }
+                engine.script("hunter-check.js")
                 val cases = measureTimedValue { Json.decodeFromString<Map<String, String>>(engine.run("JSON.stringify(HunterCheck.runCases())")) }
                 val golden = Json.decodeFromString<Map<String, String>>(assets.open("engine.json").bufferedReader().use { it.readText() })
                 val got = cases.value.mapValues { hash(it.value) }
@@ -31,5 +30,5 @@ class SelfCheck(private val assets: AssetManager) {
         } finally { if (zone == null) Os.unsetenv("TZ") else Os.setenv("TZ", zone, true) }
     }
 
-    private fun hash(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
+    private fun hash(s: String) = Engine.sha256(s.toByteArray()).take(24)
 }
