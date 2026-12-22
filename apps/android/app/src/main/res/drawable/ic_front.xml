@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hexágono con hoja ascendente: diseño propio, el mismo de la web. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M54.00,23.00 L80.85,38.50 L80.85,69.50 L54.00,85.00 L27.15,69.50 L27.15,38.50 Z" android:strokeColor="#38B6FF" android:strokeWidth="3.4" android:strokeLineJoin="round" />
+    <path android:pathData="M43.46,69.50 L43.46,43.46 M64.54,64.54 L64.54,38.50 M43.46,57.72 L64.54,50.28" android:strokeColor="#EEF3FF" android:strokeWidth="5.9" android:strokeLineCap="round" />
+</vector>

@@ -1,5 +1,6 @@
 /** Superficie del motor para plataformas que lo cargan empaquetado, como Android. La web importa cada módulo directamente. */
 export type { Env } from './env'
+export { call } from './bridge'
 export * as schemas from './domain/schemas'
 export * as labels from './domain/labels'
 export * as defaults from './domain/defaults'

@@ -9,3 +9,5 @@ local.properties
 *.jks
 *.apk
 *.aab
+apps/android/**/build
+.kotlin

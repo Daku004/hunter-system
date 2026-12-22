@@ -1,6 +1,6 @@
 # Propuesta técnica: ecosistema HUNTER SYSTEM
 
-Estado: **aprobada** el 22/12/2026. Fases 0, 1 y 2 terminadas; sigue la fase 3. Lo construido en la fase 2 está en [TRANSFERENCIA.md](TRANSFERENCIA.md). Las secciones 2 y 3 describen el proyecto antes de empezar.
+Estado: **aprobada** el 22/12/2026. Fases 0, 1 y 2 terminadas. La fase 3 está construida y probada en emulador; falta medir en un teléfono real ([ANDROID.md](ANDROID.md)). Lo construido en la fase 2 está en [TRANSFERENCIA.md](TRANSFERENCIA.md). Las secciones 2 y 3 describen el proyecto antes de empezar.
 
 ## 1. Resumen
 
