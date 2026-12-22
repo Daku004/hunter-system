@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { getQuickJS } from 'quickjs-emscripten'
 import { build } from 'vite'
 import { expect, it } from 'vitest'
+import { runTransfer } from '@hunter/core/testing/transfer'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
@@ -29,5 +30,7 @@ it('QuickJS da los mismos resultados de referencia', async () => {
     const got = Object.fromEntries(Object.entries(cases).map(([k, v]) => [k, createHash('sha256').update(v).digest('hex').slice(0, 24)]))
     expect(got).toEqual(JSON.parse(readFileSync(at('../../../spec/golden/engine.json'), 'utf8')))
     expect(Object.keys(got).length).toBeGreaterThan(150)
+    expect(run('T.runTransfer(2)')).toBe(runTransfer(2))
+    if (process.env.MEDIR) for (const n of [13, 39]) { const t = Date.now(); run(`T.runTransfer(${n})`); const q = Date.now(); runTransfer(n); console.log(`${n * 12} sesiones, dos equipos ida y vuelta: QuickJS ${q - t} ms, V8 ${Date.now() - q} ms`) }
   } finally { vm.dispose() }
 }, 60_000)

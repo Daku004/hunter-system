@@ -7,6 +7,7 @@ import { attempt } from '@/ui/noticeQueue'
 import { cycleEnd, cycleFinished, currentWeek, nextSlot, programSessions, slotState } from '@hunter/core/training/schedule'
 import { dayMinutes } from '@hunter/core/training/generator'
 import { activeMissions } from '@hunter/core/rpg/missions'
+import { finished } from '@hunter/core/adaptation/performance'
 import { diffDays, fmtDay } from '@hunter/core/lib/dates'
 import { useData, useProfile } from '@/ui/data'
 import { Bar, Empty, Icon, Panel, RankBadge, Stat, Warn } from '@/ui/kit'
@@ -40,7 +41,7 @@ export function Dashboard() {
         {active && <Panel title="Objetivo del mes">
           <p className="font-medium">{active.goalText}</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-dim">{active.targets.map((t) => <li key={t}>{t}</li>)}</ul>
-          {(() => { const own = programSessions(active, d.sessions).filter((s) => s.status !== 'activa').length, due = active.schedule.filter((s) => s.skipped !== 'salud').length; return <div className="mt-3"><Bar tone="arcane" value={own} max={due} label="Sesiones del ciclo" /><p className="num mt-1 text-sm text-dim">{own} de {due} sesiones del ciclo</p></div> })()}
+          {(() => { const own = programSessions(active, d.sessions).filter(finished).length, due = active.schedule.filter((s) => s.skipped !== 'salud').length; return <div className="mt-3"><Bar tone="arcane" value={own} max={due} label="Sesiones del ciclo" /><p className="num mt-1 text-sm text-dim">{own} de {due} sesiones del ciclo</p></div> })()}
         </Panel>}
       </div>
     </div>

@@ -47,7 +47,7 @@ export function Calendar() {
           {!list.length && !extra.length && <p className="text-dim">{sel === evalDay ? '' : 'Día de descanso.'}</p>}
           {sel === evalDay && <p>Toca la evaluación mensual: el sistema analizará tu ciclo y propondrá el siguiente.</p>}
           <ul className="space-y-3">{list.map(({ pl, s, st }) => {
-            const day = pl.days.find((x) => x.id === s.dayId), ses = d.sessions.find((x) => x.scheduledId === s.id && x.programId === pl.id)
+            const day = pl.days.find((x) => x.id === s.dayId), ses = d.sessions.find((x) => x.scheduledId === s.id && x.programId === pl.id && !x.excluded)
             return (
               <li key={s.id} className="border border-edge p-3"><b className="font-display text-lg">{day?.name}</b><p className="flex items-center gap-1" style={{ color: LOOK[st].color }}><Icon name={LOOK[st].icon} size={16} />{LOOK[st].label}{s.skipped === 'salud' && ' por salud o recuperación'}</p>
                 {ses && ses.date !== s.date && <p className="text-sm text-dim">Hecha el {fmtDay(ses.date).toLowerCase()}</p>}

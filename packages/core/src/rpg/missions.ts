@@ -2,7 +2,7 @@
 import type { Muscle, Program, Session } from '@hunter/core/domain/schemas'
 import { needsWeight } from '@hunter/core/lib/units'
 import { addDays } from '@hunter/core/lib/dates'
-import { doneSets, finished } from '@hunter/core/adaptation/performance'
+import { doneSets, finished, onePerSlot } from '@hunter/core/adaptation/performance'
 import { cycleFinished, currentWeek, programSessions } from '@hunter/core/training/schedule'
 import type { Snapshot } from '@hunter/core/stats/stats'
 
@@ -46,7 +46,7 @@ export function weeklyMissions(d: Snapshot, p: Program, week: number): Mission[]
   const recov = new Set(d.checks.filter((c) => c.missionId === 'recuperacion' && c.date >= from && c.date <= to).map((c) => c.date)).size
   const k = (id: string) => `m:w:${p.id}:${week}:${id}`
   return [
-    m({ key: k('sesiones'), id: 'sesiones', scope: 'semanal', title: 'Completar las sesiones de la semana', detail: 'Solo cuentan las programadas; entrenar más no da ventaja.', now: own.filter((s) => s.status === 'completada').length, need: slots.length, xp: 100 }),
+    m({ key: k('sesiones'), id: 'sesiones', scope: 'semanal', title: 'Completar las sesiones de la semana', detail: 'Solo cuentan las programadas; entrenar más no da ventaja.', now: onePerSlot(own).filter((s) => s.status === 'completada').length, need: slots.length, xp: 100 }),
     m({ key: k('musculos'), id: 'musculos', scope: 'semanal', title: 'Trabajar los grupos previstos', detail: 'Al menos una serie en cada grupo muscular del plan.', now: [...planned].filter((x) => worked.has(x)).length, need: planned.size, xp: 60 }),
     m({ key: k('registro'), id: 'registro', scope: 'semanal', title: 'Registrar el progreso', detail: 'Peso y repeticiones en 30 series, o en todas las que tenga tu semana.', now: full, need: Math.min(30, Math.max(1, slots.reduce((a, s) => a + (p.days.find((x) => x.id === s.dayId)?.items.reduce((b, i) => b + i.sets, 0) ?? 0), 0) * 0.8 | 0)), xp: 40 }),
     m({ key: k('constancia'), id: 'constancia', scope: 'semanal', title: 'Cuidar la recuperación', detail: 'Completa la tarea de recuperación en 3 días distintos.', now: recov, need: 3, xp: 40 }),

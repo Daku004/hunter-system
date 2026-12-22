@@ -187,6 +187,8 @@ export const sessionSchema = z.object({
   notes: text,
   /** 1 = agotado … 5 = totalmente recuperado */
   recovery: z.number().int().min(1).max(5).optional(),
+  /** Duplicado que el usuario aparta de los cálculos. Se conserva en el historial. */
+  excluded: z.boolean().optional(),
   updatedAt: stamp,
 })
 

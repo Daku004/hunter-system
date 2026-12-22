@@ -15,8 +15,8 @@ export function withArsenal<T extends ArsenalData>(d: T, env: Env): T {
   return { ...d, gyms, settings: [gyms.some((x) => x.id === s.activeGymId) ? s : { ...s, activeGymId: g.id }], programs: d.programs.map(link), sessions: d.sessions.map(link) }
 }
 
-export const BACKUP_VERSION = 2
-const dataSchema = z.object({
+export const BACKUP_VERSION = 3
+export const dataSchema = z.object({
   profile: z.array(S.profileSchema).max(1), programs: z.array(S.programSchema), sessions: z.array(S.sessionSchema), reports: z.array(S.reportSchema),
   xp: z.array(S.xpEventSchema), checks: z.array(S.missionCheckSchema), achievements: z.array(S.achievementSchema), notes: z.array(S.noteSchema),
   goals: z.array(S.personalGoalSchema), customExercises: z.array(S.exerciseSchema), settings: z.array(S.settingsSchema).max(1),

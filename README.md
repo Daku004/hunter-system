@@ -43,9 +43,9 @@ Lo que se publica es solo la aplicación, nunca tus datos.
 ## Tus datos
 
 - Viven en IndexedDB, dentro de ese navegador y ese dispositivo. No se sincronizan.
-- **Haz respaldos** en *Más → Ajustes y respaldo*. Si borras los datos del navegador, se pierden.
-- Para cambiar de dispositivo, descarga el respaldo en uno e impórtalo en el otro. Importar reemplaza lo que hubiera.
-- El respaldo es un JSON sin cifrar. Incluye tu perfil y lo que hayas anotado sobre tu salud: guárdalo en un lugar privado.
+- **Haz respaldos** en *Más → Pasar datos* o en *Ajustes y respaldo*. Si borras los datos del navegador, se pierden. Los `.json` anteriores siguen valiendo.
+- Para usar varios equipos, entra en *Más → Pasar datos*: guarda un archivo `.hunter` en uno y ábrelo en el otro. Se combinan los datos de ambos, verás los cambios antes de guardar y puedes deshacerlo. No hace falta Internet.
+- Los archivos no van cifrados. Incluyen tu perfil y lo que hayas anotado sobre tu salud: guárdalos en un lugar privado.
 
 ## Arsenal: tu equipo
 
@@ -75,6 +75,7 @@ HUNTER SYSTEM organiza y registra ejercicio. No diagnostica ni garantiza que una
 ## Más información
 
 - [Arquitectura](docs/ARQUITECTURA.md)
+- [Transferencia entre equipos y archivo .hunter](docs/TRANSFERENCIA.md)
 - [Propuesta y fases del ecosistema con Android](docs/PROPUESTA-ECOSISTEMA.md)
 - [Reglas de adaptación mensual](docs/ADAPTACION.md)
 - [Hoja de ilustraciones](docs/ilustraciones.html): figuras propias, dibujadas por código. No se usan imágenes ni personajes de terceros.

@@ -2,7 +2,7 @@ import { useMemo, type ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Bar as RBar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { muscleLabel } from '@hunter/core/domain/labels'
-import { comparable, machineBound, performances } from '@hunter/core/adaptation/performance'
+import { comparable, finished, machineBound, performances } from '@hunter/core/adaptation/performance'
 import { weeklySeries } from '@hunter/core/stats/stats'
 import { displayValue, fmtWeight, toUnit } from '@hunter/core/lib/units'
 import { fmtShort } from '@hunter/core/lib/dates'
@@ -18,7 +18,7 @@ const Box = ({ title, children }: { title: string; children: ReactElement }) => 
 export default function Progress() {
   const d = useData(), p = useProfile(), { stats: s, map } = d, [sp, setSp] = useSearchParams()
   const weeks = useMemo(() => weeklySeries(d.sessions, d.today).map((w) => ({ ...w, label: fmtShort(w.week) })), [d.sessions, d.today])
-  const used = useMemo(() => { const c = new Map<string, number>(); for (const x of d.sessions) if (x.status !== 'activa') for (const e of x.entries) if (e.sets.some((y) => y.done)) c.set(e.exerciseId, (c.get(e.exerciseId) ?? 0) + 1); return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id) }, [d.sessions])
+  const used = useMemo(() => { const c = new Map<string, number>(); for (const x of d.sessions) if (finished(x)) for (const e of x.entries) if (e.sets.some((y) => y.done)) c.set(e.exerciseId, (c.get(e.exerciseId) ?? 0) + 1); return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id) }, [d.sessions])
   const asked = sp.get('ejercicio'), id = asked ?? used[0], ex = map.get(id ?? '')
   const data = useMemo(() => (id ? performances(id, comparable(d.sessions, map.get(id), d.gym?.id), map.get(id)) : []).map((x) => ({ date: fmtShort(x.date), peso: displayValue(x.topKg, p.unit), reps: x.reps.reduce((a, b) => a + b, 0), list: x.reps.join(', '), series: x.reps.length, volumen: Math.round(toUnit(x.volumeKg, p.unit)), rec: x.phase === 'recuperacion' })), [id, d.sessions, map, p.unit, d.gym?.id])
   const secs = ex?.metric === 'segundos', loaded = data.some((x) => x.peso > 0)

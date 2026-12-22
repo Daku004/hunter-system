@@ -18,6 +18,7 @@ import { History, ProgramPage, SessionPage } from './pages/History'
 import { ReportPage } from './pages/ReportPage'
 import { Arsenal } from './pages/Arsenal'
 import { More, Notes } from './pages/More'
+import { Transfer } from './pages/Transfer'
 import { SettingsPage } from './pages/SettingsPage'
 const Progress = lazy(() => import('./pages/Progress'))
 
@@ -66,6 +67,7 @@ function Screens() {
           <Route path="arsenal" element={<Arsenal />} />
           <Route path="notas" element={<Notes />} />
           <Route path="ajustes" element={<SettingsPage />} />
+          <Route path="transferir" element={<Transfer />} />
           <Route path="mas" element={<More />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

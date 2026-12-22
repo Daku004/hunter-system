@@ -7,7 +7,7 @@ import { estimateWeight, isLower } from '@hunter/core/training/load'
 import { alternatives, isAllowed, stressSum } from '@hunter/core/training/selection'
 import { dose, focusOf, generateProgram, phasesFor, programName, recoveryFor, targetsFor } from '@hunter/core/training/generator'
 import { buildSchedule, cycleEnd, pickDays, programSessions } from '@hunter/core/training/schedule'
-import { comparable, doneSets, entryVolume, machineBound, findRecords, inOrder, finished, knownWeights, performances, type Performance } from './performance'
+import { comparable, doneSets, entryVolume, machineBound, findRecords, inOrder, finished, onePerSlot, knownWeights, performances, type Performance } from './performance'
 import type { AdaptationEngine, CycleContext } from './types'
 
 const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
@@ -73,7 +73,7 @@ export class RuleEngine implements AdaptationEngine {
     const counted = program.schedule.filter((s) => s.date <= today || s.skipped || own.some((o) => o.scheduledId === s.id))
     const excused = counted.filter((s) => s.skipped === 'salud' && !own.some((o) => o.scheduledId === s.id)).length
     const planned = counted.length
-    const completed = own.filter((s) => s.status === 'completada').length, partial = own.filter((s) => s.status === 'parcial').length
+    const once = onePerSlot(own), completed = once.filter((s) => s.status === 'completada').length, partial = once.filter((s) => s.status === 'parcial').length
     const due = Math.max(0, planned - excused)
     const compliance = due ? Math.min(1, (completed + partial * 0.5) / due) : 0
 

@@ -166,6 +166,11 @@ export async function reviseSession(id: string, fn: (s: Session) => void) {
   await onSession(id, (s) => Live.revise(s, env(), fn))
   await syncRewards()
 }
+/** Aparta un duplicado de los cálculos, o lo devuelve a ellos. La sesión no se borra. */
+export async function excludeSession(id: string, excluded: boolean) {
+  await onSession(id, (s) => Live.exclude(s, excluded, env()))
+  await syncRewards()
+}
 
 // ── Misiones, objetivos y notas
 export async function checkMission(missionId: string) { await db.checks.put(Journal.missionCheck(missionId, env())); await syncRewards() }

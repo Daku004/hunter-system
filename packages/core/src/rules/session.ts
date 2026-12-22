@@ -20,7 +20,7 @@ const onEntry = (s: Session, entryId: string, fn: (e: Entry) => void) => { const
 
 /** Sesión que hay que continuar en lugar de crear otra: la que está abierta o la ya hecha para ese día. */
 export const existingSession = (sessions: Session[], program: Program, slot: Scheduled) =>
-  sessions.find((s) => s.status === 'activa') ?? sessions.find((s) => s.scheduledId === slot.id && s.programId === program.id)
+  sessions.find((s) => s.status === 'activa') ?? sessions.find((s) => s.scheduledId === slot.id && s.programId === program.id && !s.excluded)
 
 export function begin(program: Program, slot: Scheduled, w: World): Session {
   const map = mapOf(w.exercises), { inventory: inv, env } = w, unit = w.profile.unit
@@ -132,3 +132,5 @@ export function revise(session: Session, env: Env, fn: (s: Session) => void): Se
   if (s.status !== 'activa') s.status = sessionStatus(s)
   return s
 }
+/** Aparta una sesión de los cálculos o la devuelve a ellos. */
+export const exclude = (s: Session, excluded: boolean, env: Env): Session => { const { excluded: _, ...rest } = s; return { ...rest, ...(excluded ? { excluded: true } : {}), updatedAt: env.now } }

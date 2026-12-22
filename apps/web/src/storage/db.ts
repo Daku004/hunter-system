@@ -4,8 +4,12 @@
  */
 import Dexie, { type Table } from 'dexie'
 import { withArsenal } from '@hunter/core/transfer/backup'
+import type { Discarded } from '@hunter/core/transfer/merge'
+import type { Mark, SyncState, Vector } from '@hunter/core/transfer/sync'
 import { env } from '@/lib/env'
 import type { Achievement, Exercise, Gear, Gym, MissionCheck, Note, PersonalGoal, Profile, Program, Report, Session, Settings, TempStatus, XpEvent } from '@hunter/core/domain/schemas'
+
+export interface Peer { id: string; name: string; platform: string; knows: Vector; at: number }
 
 export class HunterDB extends Dexie {
   profile!: Table<Profile, string>
@@ -25,7 +29,14 @@ export class HunterDB extends Dexie {
   tempStatus!: Table<TempStatus, string>
   settings!: Table<Settings, string>
   /** Copia de seguridad interna previa a una importación o borrado. */
-  safety!: Table<{ id: string; at: number; json: string }, string>
+  safety!: Table<{ id: string; at: number; json: string; sync?: SyncState }, string>
+  /** Identidad de este equipo y marcas de cambios. */
+  sync!: Table<Omit<SyncState, 'marks'> & { id: 'me'; name: string }, string>
+  marks!: Table<Mark & { k: string }, string>
+  /** Otros equipos y lo que confirmaron conocer en su último archivo. */
+  peers!: Table<Peer, string>
+  /** Valores descartados al resolver conflictos. */
+  conflicts!: Table<Discarded & { id: string; at: number }, string>
   constructor(name = 'hunter-system') {
     super(name)
     this.version(1).stores({
@@ -38,6 +49,8 @@ export class HunterDB extends Dexie {
       const m = withArsenal({ profile: await t<Profile>('profile').toArray(), gyms: [], settings: await t<Settings>('settings').toArray(), programs: await t<Program>('programs').toArray(), sessions: await t<Session>('sessions').toArray() }, env())
       await t<Gym>('gyms').bulkPut(m.gyms); await t<Settings>('settings').bulkPut(m.settings); await t<Program>('programs').bulkPut(m.programs); await t<Session>('sessions').bulkPut(m.sessions)
     })
+    // v3: transferencia entre equipos.
+    this.version(3).stores({ sync: 'id', marks: 'k', peers: 'id', conflicts: 'id, at' })
   }
 }
 export const db = new HunterDB()

@@ -7,7 +7,7 @@ import { useData } from '@/ui/data'
 import { Empty, Icon, Page, Panel } from '@/ui/kit'
 
 export const More = () => (
-  <Page title="Más"><ul className="grid gap-3 sm:grid-cols-2">{([['/arsenal', 'dumb', 'Arsenal', 'Gimnasios y equipamiento disponible'], ['/misiones', 'target', 'Misiones y rango', 'Misiones, objetivos personales y logros'], ['/historial', 'list', 'Historial', 'Entrenamientos, planes, informes y récords'], ['/ejercicios', 'play', 'Ejercicios', 'Catálogo con técnica e imágenes'], ['/notas', 'note', 'Notas', 'Sensaciones y observaciones'], ['/perfil', 'edit', 'Perfil', 'Objetivos, días y limitaciones'], ['/ajustes', 'gear', 'Ajustes y respaldo', 'Recordatorios, sonido y copia de datos']] as const).map(([to, i, t, s]) => (
+  <Page title="Más"><ul className="grid gap-3 sm:grid-cols-2">{([['/arsenal', 'dumb', 'Arsenal', 'Gimnasios y equipamiento disponible'], ['/misiones', 'target', 'Misiones y rango', 'Misiones, objetivos personales y logros'], ['/historial', 'list', 'Historial', 'Entrenamientos, planes, informes y récords'], ['/ejercicios', 'play', 'Ejercicios', 'Catálogo con técnica e imágenes'], ['/notas', 'note', 'Notas', 'Sensaciones y observaciones'], ['/perfil', 'edit', 'Perfil', 'Objetivos, días y limitaciones'], ['/transferir', 'swap', 'Pasar datos', 'Entre tu PC, tu móvil y otros equipos'], ['/ajustes', 'gear', 'Ajustes y respaldo', 'Recordatorios, sonido y copia de datos']] as const).map(([to, i, t, s]) => (
     <li key={to}><Link to={to} className="panel flex items-center gap-4 hover:text-arc"><Icon name={i} size={26} className="text-arc" /><span><b className="font-display text-lg">{t}</b><span className="block text-dim">{s}</span></span></Link></li>))}</ul></Page>
 )
 export function Notes() {

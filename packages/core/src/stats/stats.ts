@@ -1,7 +1,7 @@
 /** Estadísticas calculadas siempre a partir de los registros guardados. */
 import type { Exercise, Profile, Program, Report, Session, XpEvent, MissionCheck, Achievement, PersonalGoal } from '@hunter/core/domain/schemas'
 import { addDays, cmp, diffDays, mondayOf } from '@hunter/core/lib/dates'
-import { byDate, doneSets, entryVolume, findRecords, finished, inOrder } from '@hunter/core/adaptation/performance'
+import { byDate, doneSets, entryVolume, findRecords, finished, inOrder, onePerSlot } from '@hunter/core/adaptation/performance'
 import { programSessions, slotState } from '@hunter/core/training/schedule'
 import { levelFromXp, rankFor } from '@hunter/core/rpg/levels'
 
@@ -24,7 +24,7 @@ export function weekStreak(programs: Program[], sessions: Session[], today: stri
   let streak = 0
   for (let mon = mondayOf(today); addDays(mon, 6) >= first; mon = addDays(mon, -7)) {
     const sun = addDays(mon, 6)
-    const done = sessions.filter((s) => finished(s) && s.date >= mon && s.date <= sun).length
+    const done = onePerSlot(sessions.filter((s) => finished(s) && s.date >= mon && s.date <= sun)).length
     const slots = live.flatMap((p) => p.schedule.filter((s) => s.date >= mon && s.date <= sun && (!p.endedAt || s.date <= addDays(p.startDate, 27))
       && !(p.status === 'archivado' && slotState(s, programSessions(p, sessions), today) === 'pendiente')))
     const due = slots.filter((s) => s.skipped !== 'salud').length

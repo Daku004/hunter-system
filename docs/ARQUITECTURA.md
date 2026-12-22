@@ -21,7 +21,7 @@ docs/                 documentación
 | `rules` | Acciones: planes, sesiones, series, gimnasios, notas y objetivos |
 | `rpg`, `stats` | Experiencia, rangos, misiones, logros y estadísticas |
 | `illustrations` | Figuras: poses → líneas y círculos |
-| `transfer` | Formato y validación de respaldos |
+| `transfer` | Respaldos, marcas de cambios, combinación y archivo `.hunter` ([detalle](TRANSFERENCIA.md)) |
 
 Tres normas:
 
@@ -33,7 +33,7 @@ Tres normas:
 
 ## Web (`apps/web/src`)
 
-`storage/actions.ts` y `storage/arsenal.ts` siguen siempre el mismo camino: leer de IndexedDB, aplicar una regla del motor y guardar. **Ninguna pantalla ni acción decide pesos, series o recompensas.** `pdf` exporta el plan; `ui` y `pages` son la interfaz.
+`storage/actions.ts` y `storage/arsenal.ts` siguen siempre el mismo camino: leer de IndexedDB, aplicar una regla del motor y guardar. **Ninguna pantalla ni acción decide pesos, series o recompensas.** `storage/transfer.ts` comprime y abre los archivos `.hunter`; `pdf` exporta el plan; `ui` y `pages` son la interfaz.
 
 ## Pruebas de equivalencia
 
@@ -54,7 +54,7 @@ Si fallan, ha cambiado un resultado. Cuando sea a propósito, actualízalos con 
 
 ## Base de datos
 
-Dexie está en la versión 2, que añadió `gyms`, `customGear` y `tempStatus`. La migración convierte el equipo del perfil antiguo en un gimnasio. Los respaldos llevan versión propia (2) y aceptan los de versión 1.
+Dexie está en la versión 3. Esta añadió `sync`, `marks`, `peers` y `conflicts`, propias de cada equipo. La versión 2 añadió `gyms`, `customGear` y `tempStatus`. La migración convierte el equipo del perfil antiguo en un gimnasio. Los respaldos llevan versión propia (2) y aceptan los de versión 1.
 
 Al cambiar un esquema: sube la versión de Dexie con su migración, sube `BACKUP_VERSION` si cambia el formato y añade un caso a `apps/web/tests/storage.test.ts`.
 

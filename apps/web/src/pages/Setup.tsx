@@ -10,6 +10,7 @@ import { GEAR } from '@hunter/core/data/equipment'
 import { GearChecklist } from '@/ui/Gear'
 import { useData } from '@/ui/data'
 import { Chips, Field, Icon, Modal, Panel, Warn } from '@/ui/kit'
+import { Receive } from './Transfer'
 import { ExercisePicker } from '@/ui/ExercisePicker'
 
 type Draft = Omit<Profile, 'id' | 'createdAt' | 'updatedAt'>
@@ -74,6 +75,7 @@ export function Setup() {
       <ol className="mb-4 grid grid-cols-5 gap-1.5">
         {STEPS.map((s, i) => <li key={s}><button disabled={first && i > step} onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined} className={`w-full border-t-3 pt-1 text-left text-sm ${i === step ? 'border-arc text-ink' : i < step ? 'border-[#2f6ea3] text-dim' : 'border-edge text-dim'}`}><span className="max-sm:sr-only">{s}</span></button></li>)}
       </ol>
+      {first && step === 0 && <div className="mb-4"><Receive first /></div>}
       <Panel title={STEPS[step]}>
         <div className="space-y-5">
           {step === 0 && <>

@@ -11,7 +11,14 @@ export interface Performance {
   reps: number[]; topKg: number; volumeKg: number; e1rm: number; avgRir: number | null
   allHit: boolean; setsMissing: boolean; belowMin: boolean
 }
-export const finished = (s: Session) => s.status !== 'activa'
+/** Terminada y no apartada de los cálculos. */
+export const finished = (s: Session) => s.status !== 'activa' && !s.excluded
+/** Un día del plan cuenta una vez aunque tenga dos sesiones: se queda la más completa. */
+export function onePerSlot(sessions: Session[]): Session[] {
+  const best = new Map<string, Session>()
+  for (const s of sessions) { const k = s.scheduledId ? `${s.programId}|${s.scheduledId}` : s.id, had = best.get(k); if (!had || (had.status !== 'completada' && s.status === 'completada')) best.set(k, s) }
+  return [...best.values()]
+}
 /** Orden único: ni la base de datos ni una importación deben influir en el resultado. */
 export const byDate = (a: Session, b: Session) => cmp(a.date, b.date) || a.startedAt - b.startedAt || cmp(a.id, b.id)
 export const inOrder = (sessions: Session[]) => [...sessions].sort(byDate)

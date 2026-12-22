@@ -5,7 +5,7 @@ import { muscleLabel, phaseLabel } from '@hunter/core/domain/labels'
 import { addEntry, discardSession, finishSession, patchEntry, replaceEntry, patchSession, updateItem } from '@/storage/actions'
 import { addSet, completeSet, removeSet, retarget, sessionStatus, setDefaults, setProblem } from '@hunter/core/rules/session'
 import { attempt, say } from '@/ui/noticeQueue'
-import { comparable, doneSets, performances } from '@hunter/core/adaptation/performance'
+import { comparable, doneSets, finished, performances } from '@hunter/core/adaptation/performance'
 import { midCycleSuggestion } from '@hunter/core/adaptation/ruleEngine'
 import { gearFor, loadSpec, missingGear } from '@hunter/core/arsenal/inventory'
 import { SwapSheet } from '@/ui/SwapSheet'
@@ -36,7 +36,7 @@ function Live({ s }: { s: Session }) {
   const [ei, setEi] = useState(() => Math.max(0, s.entries.findIndex((e) => e.sets.some((x) => !x.done))))
   const [si, setSi] = useState<number | null>(null)
   const [panel, setPanel] = useState<'info' | 'swap' | 'add' | 'finish' | 'discard' | 'list' | null>(null)
-  const history = useMemo(() => d.sessions.filter((x) => x.id !== id && x.status !== 'activa'), [d.sessions, id])
+  const history = useMemo(() => d.sessions.filter((x) => x.id !== id && finished(x)), [d.sessions, id])
   const e = s.entries[Math.min(ei, s.entries.length - 1)]
   if (!e) return <Navigate to="/" replace />
   const ex = d.map.get(e.exerciseId), spec = ex && loadSpec(ex, me.unit, d.inv)

@@ -35,7 +35,7 @@ export function buildSchedule(days: PlanDay[], weekdays: number[], start: string
 
 export type SlotState = 'completada' | 'parcial' | 'activa' | 'omitida' | 'hoy' | 'pendiente' | 'atrasada'
 export function slotState(s: Scheduled, sessions: Session[], today: string): SlotState {
-  const ses = sessions.find((x) => x.scheduledId === s.id)
+  const ses = sessions.find((x) => x.scheduledId === s.id && !x.excluded)
   if (ses) return ses.status
   if (s.skipped) return 'omitida'
   return s.date === today ? 'hoy' : s.date < today ? 'atrasada' : 'pendiente'
