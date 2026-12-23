@@ -64,7 +64,7 @@ export function Chips<T extends string | number>({ options, value, onChange, lab
   )
 }
 export const Field = ({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) => (
-  <label className="block"><span className="mb-1 block font-medium">{label}</span>{children}{hint && !error && <span className="mt-1 block text-sm text-dim">{hint}</span>}{error && <span className="mt-1 block text-sm text-bad">{error}</span>}</label>
+  <label className="block"><span className="mb-1 block font-medium">{label}</span>{children}{hint && !error && <span className="mt-1 block text-sm text-dim">{hint}</span>}{error && <span role="alert" className="mt-1 block text-sm text-bad">{error}</span>}</label>
 )
 export const Page = ({ title, sub, action, children }: { title: string; sub?: ReactNode; action?: ReactNode; children: ReactNode }) => (
   <div className="rise space-y-4">

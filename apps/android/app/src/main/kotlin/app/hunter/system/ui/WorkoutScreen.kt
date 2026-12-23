@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +65,7 @@ import kotlinx.serialization.json.*
     LaunchedEffect(e.id) { scroll.scrollTo(0) }
     val askNotices = askNotices(); val typing = WindowInsets.isImeVisible; var above by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
+    Column(Modifier.fillMaxSize().semantics { paneTitle = s.name }.imePadding()) {
         Column(Modifier.statusBarsPadding().padding(horizontal = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Action("", nav::back, kind = Kind.Ghost, icon = "left", description = "Salir sin terminar; se guarda")
@@ -187,7 +188,7 @@ import kotlinx.serialization.json.*
             BasicTextField(text, { t ->
                 val changed = t.text != text.text; text = t
                 if (changed) { val n = read(t.text); if (t.text.isBlank()) onChange(null) else if (n != null && n in 0.0..f.max && (!whole || n == round(n))) onChange(n) }
-            }, Modifier.weight(1f).height(56.dp).background(if (focused) Ink.raise else Ink.field).border(1.dp, Ink.edge).semantics { contentDescription = f.label }.onFocusChanged { if (it.isFocused != focused) { focused = it.isFocused; text = if (focused) text.copy(selection = TextRange(0, text.text.length)) else TextFieldValue(show(value)) } },
+            }, Modifier.weight(1f).height(56.dp).background(if (focused) Ink.raise else Ink.field).border(1.dp, Ink.line).semantics { contentDescription = f.label }.onFocusChanged { if (it.isFocused != focused) { focused = it.isFocused; text = if (focused) text.copy(selection = TextRange(0, text.text.length)) else TextFieldValue(show(value)) } },
                 textStyle = MaterialTheme.typography.headlineSmall.copy(color = Ink.text, textAlign = TextAlign.Center), singleLine = true, cursorBrush = SolidColor(Ink.arc),
                 keyboardOptions = KeyboardOptions(keyboardType = if (whole) KeyboardType.Number else KeyboardType.Decimal, imeAction = ImeAction.Done), decorationBox = { inner -> Box(contentAlignment = Alignment.Center) { if (text.text.isEmpty()) Dim("–"); inner() } })
             Action("", { bump(f.step) }, Modifier.width(48.dp), icon = "plus", description = "Más ${f.label}")

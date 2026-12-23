@@ -5,6 +5,8 @@
   --color-panel: #0d1426;
   --color-raise: #141d36;
   --color-edge: #263459;
+  /* Borde de lo que se rellena o se elige: 3:1 con el fondo. */
+  --color-line: #6074ad;
   --color-ink: #eef3ff;
   --color-dim: #a3b1d3;
   --color-arc: #38b6ff;
@@ -27,6 +29,9 @@
   button, input, select, textarea { font: inherit; color: inherit; }
   button:not(:disabled), select, summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-arc); outline-offset: 2px; }
+  /* Reciben el foco al cambiar de pantalla para que el lector las anuncie; no se manejan con el teclado. */
+  h1[tabindex], h2[tabindex], main { outline: none; }
+  summary { padding-block: 0.625rem; }
   dialog { color: inherit; }
   input[type='number']::-webkit-inner-spin-button { appearance: none; }
   input[type='number'] { appearance: textfield; }
@@ -48,7 +53,7 @@
   .panel-hot::after { background: linear-gradient(150deg, #10204a, #0c1324 60%); }
 
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.5rem 1.1rem;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0.5rem 1.1rem;
     font-family: var(--font-display); font-weight: 600; text-align: center; border: 1px solid var(--color-edge); background: var(--color-raise);
     transition: background 0.15s, border-color 0.15s, transform 0.1s; border-radius: 3px;
   }
@@ -62,13 +67,13 @@
   .btn-bad { color: var(--color-bad); }
   .btn-bad:hover:not(:disabled) { border-color: var(--color-bad); }
 
-  .field { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; background: #070c1a; border: 1px solid var(--color-edge); border-radius: 3px; }
+  .field { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; background: #070c1a; border: 1px solid var(--color-line); border-radius: 3px; }
   .field:focus { border-color: var(--color-arc); outline: none; box-shadow: 0 0 0 1px var(--color-arc); }
   .chip {
-    display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.35rem 0.85rem; border: 1px solid var(--color-edge);
+    display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.35rem 0.85rem; border: 1px solid var(--color-line);
     background: #0a1122; border-radius: 3px; text-align: left; transition: border-color 0.15s, background 0.15s;
   }
-  .chip:hover { border-color: #4a6bb8; }
+  .chip:hover { border-color: var(--color-ink); }
   .chip[aria-pressed='true'], .chip[aria-checked='true'] { background: #12305a; border-color: var(--color-arc); }
   .tag { display: inline-block; padding: 0.05rem 0.5rem; font-size: 0.85rem; border: 1px solid var(--color-edge); color: var(--color-dim); border-radius: 2px; }
   .num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }

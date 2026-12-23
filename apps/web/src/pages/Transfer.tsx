@@ -35,6 +35,15 @@ export function Transfer() {
         <Panel title="Enviar">
           {d.open && <div className="mb-3"><Warn>La sesión en curso no se incluye en las transferencias hasta que la termines.</Warn></div>}
           <Field label="Nombre de este equipo" hint="El otro equipo lo verá al recibir tus datos."><input className="field" maxLength={40} key={me?.name} defaultValue={me?.name ?? 'Navegador'} onBlur={(e) => e.target.value.trim() !== (me?.name ?? 'Navegador') && attempt(() => renameDevice(e.target.value))} /></Field>
+          <div className="mt-4 border-y border-edge py-2">
+          <label className="flex min-h-12 items-center justify-between gap-4"><span>Proteger los archivos con contraseña<span className="block text-sm text-dim">Se aplica a lo que guardes desde esta pantalla, también al respaldo.</span></span><input type="checkbox" className="size-6 shrink-0 accent-[#38b6ff]" disabled={!canLock()} checked={!!secret} onChange={(e) => setSecret(e.target.checked ? { password: '', repeat: '' } : null)} /></label>
+          {!canLock() && <p className="text-sm text-dim">Solo está disponible si abres la aplicación desde HTTPS o localhost.</p>}
+          {secret && <div className="mt-3 space-y-3">
+            <Secret label="Contraseña" hint={`Al menos ${MIN_PASSWORD} caracteres.`} value={secret.password} onChange={(password) => setSecret({ ...secret, password })} />
+            <Secret label="Repite la contraseña" value={secret.repeat} onChange={(repeat) => setSecret({ ...secret, repeat })} />
+            <Warn>Si la olvidas, nadie podrá abrir ese archivo. No se guarda en ningún sitio.</Warn>
+          </div>}
+          </div>
           <div className="mt-4 space-y-2">
             {peers?.map((p) => <button key={p.id} className="btn w-full" disabled={busy} onClick={() => make('incremental', p)}>Solo lo nuevo para «{p.name}»</button>)}
             <button className="btn btn-main w-full" disabled={busy} onClick={() => make('transferencia')}>Guardar archivo con todo mi progreso</button>
@@ -44,16 +53,7 @@ export function Transfer() {
           <p className="mt-3 text-sm text-dim">{secret ? 'El archivo irá cifrado con tu contraseña.' : 'El archivo no va cifrado e incluye tus limitaciones físicas y tu historial. Envíalo solo a equipos tuyos o protégelo con contraseña.'}</p>
         </Panel>
         <Receive />
-        <Panel title="Contraseña (opcional)">
-          <label className="flex min-h-12 items-center justify-between gap-4"><span>Proteger los archivos con contraseña<span className="block text-sm text-dim">Se aplica a lo que guardes desde esta pantalla, también al respaldo.</span></span><input type="checkbox" className="size-6 shrink-0 accent-[#38b6ff]" disabled={!canLock()} checked={!!secret} onChange={(e) => setSecret(e.target.checked ? { password: '', repeat: '' } : null)} /></label>
-          {!canLock() && <p className="text-sm text-dim">Solo está disponible si abres la aplicación desde HTTPS o localhost.</p>}
-          {secret && <div className="mt-3 space-y-3">
-            <Secret label="Contraseña" hint={`Al menos ${MIN_PASSWORD} caracteres.`} value={secret.password} onChange={(password) => setSecret({ ...secret, password })} />
-            <Secret label="Repite la contraseña" value={secret.repeat} onChange={(repeat) => setSecret({ ...secret, repeat })} />
-            <Warn>Si la olvidas, nadie podrá abrir ese archivo. No se guarda en ningún sitio.</Warn>
-          </div>}
-        </Panel>
-        <Panel title="Respaldo completo"><p className="text-dim">Una copia de todo, también de los ajustes de este equipo, para guardarla o restaurarla más adelante.</p><button className="btn mt-3" disabled={busy} onClick={() => make('respaldo')}>Guardar respaldo</button></Panel>
+        <Panel title="Respaldo completo"><p className="text-dim">Una copia de todo, también de los ajustes de este equipo, para guardarla o restaurarla más adelante.{secret && ' Irá cifrada con tu contraseña.'}</p><button className="btn mt-3" disabled={busy} onClick={() => make('respaldo')}>Guardar respaldo</button></Panel>
         <Panel title="Deshacer">{safety ? <><p className="text-dim">Hay una copia de cómo estaban tus datos el {when(safety.at)}, antes del último cambio importante. Al recuperarla se pierde lo registrado después.</p><Undo /></> : <p className="text-dim">Antes de cada importación se guarda una copia para poder volver atrás.</p>}</Panel>
       </div>
       {!!log?.length && <Panel title="Conflictos resueltos"><p className="text-dim">Lo que descartaste al elegir se conserva aquí para consultarlo.</p><ul className="mt-2 divide-y divide-edge">{log.map((c) => <li key={c.id} className="py-3"><p><b className="font-medium">{c.title}</b> <span className="text-sm text-dim">{fmtShort(toISO(new Date(c.at)))}</span></p><dl className="mt-1 grid gap-2 sm:grid-cols-2"><div><dt className="text-sm text-dim">Se quedó</dt><dd className="num whitespace-pre-line">{c.kept}</dd></div><div><dt className="text-sm text-dim">Se descartó</dt><dd className="num whitespace-pre-line text-dim">{c.discarded}</dd></div></dl></li>)}</ul></Panel>}

@@ -109,7 +109,7 @@ function Live({ s }: { s: Session }) {
       </div>
 
       <details className="mt-2 border-t border-edge pt-3">
-        <summary className="min-h-10 font-medium">Molestias, esfuerzo y notas{(e.notes || e.discomfort !== 'ninguna') && <span className="text-arc"> (con datos)</span>}</summary>
+        <summary className="font-medium">Molestias, esfuerzo y notas{(e.notes || e.discomfort !== 'ninguna') && <span className="text-arc"> (con datos)</span>}</summary>
         <div className="space-y-4 pt-2 pb-2">
           <div><p className="mb-2">¿Molestias en este ejercicio?</p><Chips label="Molestias" value={[e.discomfort]} onChange={([v]) => attempt(() => patchEntry(s.id, e.id, (x) => { x.discomfort = v }))} options={[{ value: 'ninguna', label: 'Ninguna' }, { value: 'leve', label: 'Leve' }, { value: 'dolor', label: 'Dolor' }] as const} /></div>
           <div><p className="mb-2">RPE de la serie {cur + 1} (esfuerzo de 1 a 10, alternativa al RIR)</p><select className="field max-w-40" aria-label="RPE" value={set.rpe ?? ''} onChange={(v) => patch({ rpe: v.target.value ? Number(v.target.value) : undefined })}><option value="">Sin indicar</option>{[5, 6, 7, 8, 9, 10].map((n) => <option key={n}>{n}</option>)}</select></div>
@@ -127,7 +127,7 @@ function Live({ s }: { s: Session }) {
             {ex?.loadType !== 'banda' && !cardio && <Stepper label={ex?.loadType === 'corporal' ? `Lastre (${p.unit})` : help ? `Ayuda (${p.unit})` : `Peso (${p.unit}${ex?.perHand ? ' por mano' : ''})`} step={step} max={p.unit === 'kg' ? 1000 : 2200} value={kg == null ? (needs || help ? null : 0) : displayValue(kg, p.unit)} onChange={(v) => patch({ weightKg: v == null ? null : fromUnit(v, p.unit) })} />}
             {cardio ? <Stepper label="Minutos" step={1} max={60} value={reps == null ? null : Math.round(reps / 6) / 10} onChange={(v) => patch({ reps: v == null ? null : Math.round(v * 60) })} /> : <Stepper integer label={secs ? 'Segundos' : 'Repeticiones'} step={secs ? 5 : 1} max={3600} value={reps} onChange={(v) => patch({ reps: v })} />}
           </div>
-          {!cardio && <div className="flex items-center gap-1.5" role="group" aria-label="Repeticiones en reserva"><span className="w-12 text-sm text-dim">RIR</span>{[0, 1, 2, 3, 4].map((n) => <button key={n} aria-pressed={set.rir === n} className="chip num flex-1 justify-center px-0" onClick={() => patch({ rir: set.rir === n ? undefined : n })}>{n}{n === 4 && '+'}</button>)}</div>}
+          {!cardio && <div className="flex items-center gap-1.5" role="group" aria-label="Repeticiones en reserva"><span className="w-9 text-sm text-dim">RIR</span>{[0, 1, 2, 3, 4].map((n) => <button key={n} aria-pressed={set.rir === n} className="chip num flex-1 justify-center px-0" onClick={() => patch({ rir: set.rir === n ? undefined : n })}>{n}{n === 4 && '+'}</button>)}</div>}
           <div className="flex gap-2">
             <button className="btn h-14 px-3" aria-label="Ejercicio anterior" disabled={ei === 0} onClick={() => go(ei - 1)}><Icon name="left" /></button>
             {set.done ? (allDone ? (ei < s.entries.length - 1 ? <button className="btn btn-main h-14 flex-1" onClick={() => go(ei + 1)}>Siguiente ejercicio</button> : <button className="btn btn-main h-14 flex-1" onClick={() => setPanel('finish')}>Terminar sesión</button>) : <button className="btn h-14 flex-1" onClick={() => setSi(null)}>Ir a la serie pendiente</button>)

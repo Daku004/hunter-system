@@ -31,7 +31,8 @@ class MainActivity : ComponentActivity() {
 
 /** Pantallas abiertas, de la primera a la que se ve. Se conserva si Android cierra la aplicación. */
 class Nav(private val stack: MutableState<String>) {
-    private val all get() = stack.value.split(' ')
+    /** Pantallas abiertas, de la primera a la que se ve. */
+    val all get() = stack.value.split(' ')
     val here get() = all.last()
     val canBack get() = all.size > 1 || here != "home"
     fun open(route: String) { if (here != route) stack.value += " $route" }
@@ -61,6 +62,9 @@ private val tabs = listOf(Triple("home", "Hoy", "home"), Triple("plan", "Plan", 
 @Composable private fun Main(nav: Nav) {
     BackHandler(nav.canBack) { nav.back() }
     val here = nav.here; val tab = tabs.any { it.first == here }; val keep = rememberSaveableStateHolder()
+    // Al volver atrás, una pantalla sigue donde estaba; al abrirla de nuevo, empieza por el principio y sin restos de lo escrito.
+    var before by rememberSaveable { mutableStateOf(nav.all) }
+    LaunchedEffect(nav.all) { (before - nav.all.toSet()).filter { r -> tabs.none { it.first == r } }.forEach(keep::removeState); before = nav.all }
     Column(Modifier.fillMaxSize()) {
         // La sesión llega hasta el borde y deja su propio margen.
         Box(Modifier.weight(1f).then(if (tab || here.startsWith("session")) Modifier else Modifier.navigationBarsPadding())) {

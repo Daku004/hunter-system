@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { GOALS, JOINTS, MOVEMENT_TAGS, MUSCLES, type Exercise, type Joint, type Profile } from '@hunter/core/domain/schemas'
 import { DAY_NAMES, experienceLabel, goalLabel, jointLabel, muscleLabel, tagLabel } from '@hunter/core/domain/labels'
@@ -61,16 +61,19 @@ export function Setup() {
   }
 
   const first = !profile
+  // El botón de seguir no se mueve: sin esto, un lector de pantalla no sabría que el paso ha cambiado.
+  const shown = useRef(step)
+  useEffect(() => { if (shown.current === step) return; shown.current = step; const h = document.querySelector<HTMLElement>('#paso h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) } }, [step])
   return (
     <div className={first ? 'mx-auto max-w-2xl p-4 py-8' : 'rise mx-auto max-w-2xl'}>
       {first ? (
         <header className="mb-6"><p className="font-display text-xl font-bold">HUNTER <span className="text-arc">SYSTEM</span></p><h1 className="mt-4 text-3xl">Configura tu perfil de cazador</h1><p className="mt-2 text-dim">Con estos datos se crea tu primer plan. Todo se guarda solo en este dispositivo.</p></header>
       ) : <h1 className="mb-4 text-2xl">Editar perfil</h1>}
       <ol className="mb-4 grid grid-cols-5 gap-1.5">
-        {STEPS.map((s, i) => <li key={s}><button disabled={first && i > step} onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined} className={`w-full border-t-3 pt-1 text-left text-sm ${i === step ? 'border-arc text-ink' : i < step ? 'border-[#2f6ea3] text-dim' : 'border-edge text-dim'}`}><span className="max-sm:sr-only">{s}</span></button></li>)}
+        {STEPS.map((s, i) => <li key={s}><button disabled={first && i > step} onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined} className={`min-h-11 w-full border-t-3 pt-1 text-left align-top text-sm ${i === step ? 'border-arc text-ink' : i < step ? 'border-[#2f6ea3] text-dim' : 'border-edge text-dim'}`}><span className="max-sm:sr-only">{s}</span></button></li>)}
       </ol>
       {first && step === 0 && <div className="mb-4"><Receive first /></div>}
-      <Panel title={STEPS[step]}>
+      <div id="paso"><Panel title={STEPS[step]}>
         <div className="space-y-5">
           {step === 0 && <>
             <Field label="Nombre o alias" error={show(err.alias)}><input className="field" value={d.alias} maxLength={40} autoComplete="nickname" onChange={(e) => set('alias', e.target.value)} /></Field>
@@ -119,7 +122,7 @@ export function Setup() {
             <ExList label="Ejercicios que prefieres" ids={d.preferExercises} map={map} onAdd={() => setPicker('preferExercises')} onRemove={(id) => set('preferExercises', d.preferExercises.filter((x) => x !== id))} />
           </>}
         </div>
-      </Panel>
+      </Panel></div>
       <div className="mt-4 flex justify-between gap-2">
         {first && step === 0 ? <span /> : <button className="btn" disabled={busy} onClick={() => (step ? setStep(step - 1) : nav(-1))}>{step ? 'Atrás' : 'Cancelar'}</button>}
         <div className="flex gap-2">{!first && step < 4 && <button className="btn" disabled={busy} onClick={save}>Guardar</button>}<button className="btn btn-main" disabled={busy} onClick={next}>{step < 4 ? 'Siguiente' : first ? 'Generar mi plan' : 'Guardar cambios'}</button></div>

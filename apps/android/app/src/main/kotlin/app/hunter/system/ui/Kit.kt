@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -71,6 +72,8 @@ object Ink {
     val void = Color(0xFF070A14); val panel = Color(0xFF0D1426); val raise = Color(0xFF141D36); val edge = Color(0xFF263459)
     val text = Color(0xFFEEF3FF); val dim = Color(0xFFA3B1D3); val arc = Color(0xFF38B6FF); val arcane = Color(0xFFA78BFF)
     val good = Color(0xFF4ADE9B); val warn = Color(0xFFFFC65C); val bad = Color(0xFFFF7B8A); val onArc = Color(0xFF04101F); val field = Color(0xFF070C1A); val picked = Color(0xFF12305A)
+    /** Borde de lo que se rellena o se elige: 3:1 con el fondo. */
+    val line = Color(0xFF6074AD)
 }
 private val Barlow = FontFamily(Font(R.font.barlow_regular), Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_bold, FontWeight.Bold))
 val Chakra = FontFamily(Font(R.font.chakra_petch_semibold, FontWeight.SemiBold))
@@ -145,17 +148,17 @@ enum class Kind { Main, Normal, Ghost, Danger }
 
 @Composable fun Note(n: Notice, content: @Composable ColumnScope.() -> Unit = {}) {
     val color = when (n.tone) { "bad" -> Ink.bad; "warn" -> Ink.warn; else -> Ink.arc }
-    Row(Modifier.fillMaxWidth().border(1.dp, color.copy(alpha = .55f)).background(Color(0xFF0A1122)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().then(if (n.tone == "bad") Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier).border(1.dp, color.copy(alpha = .55f)).background(Color(0xFF0A1122)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon("alert", color = color); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(n.text); content() }
     }
 }
 
 @Composable fun Chip(label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String = "", single: Boolean = false, tone: Color = Ink.arc, center: Boolean = false) =
-    Row(modifier.heightIn(min = 48.dp).background(if (!on) Ink.raise else if (tone == Ink.bad) Color(0xFF3A1622) else Ink.picked, RoundedCornerShape(3.dp)).border(1.dp, if (on) tone else Ink.edge, RoundedCornerShape(3.dp)).selectable(on, role = if (single) Role.RadioButton else Role.Checkbox, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+    Row(modifier.heightIn(min = 48.dp).background(if (!on) Ink.raise else if (tone == Ink.bad) Color(0xFF3A1622) else Ink.picked, RoundedCornerShape(3.dp)).border(1.dp, if (on) tone else Ink.line, RoundedCornerShape(3.dp)).then(if (single) Modifier.selectable(on, role = Role.RadioButton, onClick = onClick) else Modifier.toggleable(on, role = Role.Checkbox) { onClick() }).padding(horizontal = 14.dp, vertical = 8.dp),
         Arrangement.spacedBy(8.dp, if (center) Alignment.CenterHorizontally else Alignment.Start), Alignment.CenterVertically) { Text(label); if (detail.isNotEmpty()) Dim(detail, small = true) }
 
 /** Opción única con explicación debajo. */
-@Composable fun TallChoice(label: String, detail: String, on: Boolean, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().background(if (on) Ink.picked else Ink.raise, RoundedCornerShape(3.dp)).border(1.dp, if (on) Ink.arc else Ink.edge, RoundedCornerShape(3.dp)).selectable(on, role = Role.RadioButton, onClick = onClick).padding(12.dp), Arrangement.spacedBy(12.dp)) {
+@Composable fun TallChoice(label: String, detail: String, on: Boolean, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().background(if (on) Ink.picked else Ink.raise, RoundedCornerShape(3.dp)).border(1.dp, if (on) Ink.arc else Ink.line, RoundedCornerShape(3.dp)).selectable(on, role = Role.RadioButton, onClick = onClick).padding(12.dp), Arrangement.spacedBy(12.dp)) {
     RadioButton(on, null); Column { Text(label, fontWeight = FontWeight.Medium); if (detail.isNotEmpty()) Dim(detail) }
 }
 
@@ -172,7 +175,7 @@ enum class Kind { Main, Normal, Ghost, Danger }
 @Composable fun Input(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String? = null, error: String? = null, keyboard: KeyboardType = KeyboardType.Text, max: Int = 40, lines: Int = 1) = OutlinedTextField(
     value, { if (it.length <= max) onChange(it) }, modifier.fillMaxWidth().then(if (!error.isNullOrEmpty()) Modifier.semantics { error(error) } else Modifier), label = { Text(label) }, isError = !error.isNullOrEmpty(), singleLine = lines == 1, minLines = lines,
     supportingText = (error?.ifEmpty { null } ?: hint)?.let { { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = keyboard), shape = RoundedCornerShape(3.dp),
-    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Ink.field, unfocusedContainerColor = Ink.field, errorContainerColor = Ink.field, unfocusedBorderColor = Ink.edge),
+    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Ink.field, unfocusedContainerColor = Ink.field, errorContainerColor = Ink.field, unfocusedBorderColor = Ink.line),
 )
 
 /** Contraseña que se puede mostrar para comprobarla. No se escribe en disco ni pasa por el corrector. */
@@ -182,13 +185,13 @@ enum class Kind { Main, Normal, Ghost, Danger }
         OutlinedTextField(
             value, { if (it.length <= 100) onChange(it) }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, supportingText = hint?.let { { Text(it) } },
             visualTransformation = if (seen) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
-            keyboardActions = KeyboardActions(onDone = onDone?.let { { it() } }), shape = RoundedCornerShape(3.dp), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Ink.field, unfocusedContainerColor = Ink.field, unfocusedBorderColor = Ink.edge),
+            keyboardActions = KeyboardActions(onDone = onDone?.let { { it() } }), shape = RoundedCornerShape(3.dp), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Ink.field, unfocusedContainerColor = Ink.field, unfocusedBorderColor = Ink.line),
         )
         Action(if (seen) "Ocultar" else "Mostrar", { seen = !seen }, kind = Kind.Ghost, tall = false, description = "${if (seen) "Ocultar" else "Mostrar"}: $label")
     }
 }
 /** Interruptor con su texto: se toca la fila entera. */
-@Composable fun Switched(label: String, hint: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(label); Dim(hint, small = true) }; Switch(on, null) }
+@Composable fun Switched(label: String, hint: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(label); Dim(hint, small = true) }; Switch(on, null, colors = SwitchDefaults.colors(uncheckedBorderColor = Ink.line, uncheckedThumbColor = Ink.dim)) }
 
 @Composable fun Bullets(items: List<String>, numbered: Boolean = false) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { items.forEachIndexed { i, x -> Row { Text(if (numbered) "${i + 1}." else "•", Modifier.width(24.dp), color = Ink.dim); Text(x) } } }
 
@@ -231,7 +234,7 @@ class Form<T>(val now: T, val edit: (T.() -> T) -> Unit)
 /** Una opción de una lista larga: se elige en una hoja aparte. */
 @Composable fun Select(label: String, options: List<Option>, chosen: String, hint: String? = null, none: String = "Elige uno", onPick: (String) -> Unit) {
     var open by rememberSaveable(label) { mutableStateOf(false) }; val now = options.find { it.id == chosen }?.name ?: none
-    Group(label, hint) { Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).background(Ink.field, RoundedCornerShape(3.dp)).border(1.dp, Ink.edge, RoundedCornerShape(3.dp)).clickable(role = Role.DropdownList) { open = true }.semantics { contentDescription = "$label: $now" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Text(now, Modifier.weight(1f)); Icon("down", color = Ink.dim) } }
+    Group(label, hint) { Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).background(Ink.field, RoundedCornerShape(3.dp)).border(1.dp, Ink.line, RoundedCornerShape(3.dp)).clickable(role = Role.DropdownList) { open = true }.semantics { contentDescription = "$label: $now" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Text(now, Modifier.weight(1f)); Icon("down", color = Ink.dim) } }
     if (open) PickOne(label, options, { open = false }) { open = false; onPick(it) }
 }
 @Composable fun PickOne(title: String, options: List<Option>, onClose: () -> Unit, onPick: (String) -> Unit) = Sheet(title, onClose, scroll = false) {
@@ -241,7 +244,7 @@ class Form<T>(val now: T, val edit: (T.() -> T) -> Unit)
 }
 
 /** Como `Page`, para listas largas: solo se dibuja lo que se ve. */
-@Composable fun LongPage(title: String, sub: String? = null, back: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+@Composable fun LongPage(title: String, sub: String? = null, back: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize().semantics { paneTitle = title }.statusBarsPadding().imePadding()) {
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Row(verticalAlignment = Alignment.CenterVertically) { if (back != null) Action("", back, kind = Kind.Ghost, icon = "left", tall = false, description = "Volver"); Heading(title, MaterialTheme.typography.headlineMedium) }; if (sub != null) Dim(sub) }
         content()
@@ -249,7 +252,7 @@ class Form<T>(val now: T, val edit: (T.() -> T) -> Unit)
     foot?.invoke()
 }
 /** Pantalla con cabecera y contenido desplazable. */
-@Composable fun Page(title: String, sub: String? = null, back: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+@Composable fun Page(title: String, sub: String? = null, back: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().semantics { paneTitle = title }.statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) { if (back != null) Action("", back, kind = Kind.Ghost, icon = "left", tall = false, description = "Volver"); Heading(title, MaterialTheme.typography.headlineMedium) }
     if (sub != null) Dim(sub); content()
 }

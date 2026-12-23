@@ -8,6 +8,7 @@ Guardas un archivo `.hunter` en un equipo y lo abres en otro. Sin servidor ni In
 | `sync.ts` | Marcas de cambios por equipo |
 | `merge.ts` | Combina, pregunta y resume. No guarda nada |
 | `package.ts` | Contenido y validación del archivo |
+| `lock.ts` | Contraseña opcional: forma del archivo cifrado |
 | `describe.ts` | Textos de los conflictos |
 
 ## Cómo sabe qué es más nuevo
@@ -39,7 +40,17 @@ Es un ZIP con `manifest.json`, `data/*.json`, `data/sync.json` (marcas) y `media
 | `incremental` | Registros con algún cambio que el otro equipo no confirmó conocer en su último archivo |
 | `respaldo` | Todo, con ajustes, propuestas y sesión en curso |
 
-Antes de usar un archivo se comprueban límites, rutas, versión, SHA-256, esquemas y que cada dato tenga su marca. Si algo falla, no se cambia nada. SHA-256 detecta daños, no manipulaciones, y el archivo **no va cifrado**.
+Antes de usar un archivo se comprueban límites, rutas, versión, SHA-256, esquemas y que cada dato tenga su marca. Si algo falla, no se cambia nada. SHA-256 detecta daños, no manipulaciones. Sin contraseña, el archivo **no va cifrado**.
+
+### Contraseña opcional
+
+Con contraseña, el ZIP va dentro de un envoltorio: `HUNTERC1`, vueltas (4 bytes), sal (16), nonce (12) y el ZIP en AES-256-GCM. La clave sale de la contraseña con PBKDF2-HMAC-SHA256 y 600.000 vueltas. La cabecera también va autenticada, así que cualquier cambio impide abrirlo.
+
+- La forma y las reglas de la contraseña están en `transfer/lock.ts`. Cifra cada plataforma con lo que ya trae: WebCrypto (`storage/lock.ts`) y `javax.crypto` (`Lock.kt`).
+- `spec/lock/lock.json` es un archivo de referencia que las pruebas de ambas deben abrir.
+- La contraseña no se guarda ni se puede recuperar. Una contraseña equivocada y un archivo dañado dan el mismo aviso: no se distinguen.
+- Las versiones anteriores a la fase 6 no abren estos archivos.
+- En la web solo funciona desde HTTPS o `localhost`. El `.json` de *Ajustes y respaldo* no se cifra.
 
 ## Pruebas
 

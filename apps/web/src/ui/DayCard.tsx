@@ -18,7 +18,7 @@ export function DayCard({ program, day, phase, editable }: { program: Program; d
   const live = edit && day.items.find((i) => i.id === edit.id)
   return (
     <Panel>
-      <h3 className="text-lg">Día {n}: {day.name}</h3>
+      <h2 className="text-lg">Día {n}: {day.name}</h2>
       <p className="mb-3 text-dim">{day.focus.map((m) => muscleLabel[m]).join(', ')} · unos {dayMinutes(day, map)} min</p>
       <ul className="divide-y divide-edge border-y border-edge">
         {day.items.map((i) => {

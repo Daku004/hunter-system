@@ -1,11 +1,11 @@
 # Aplicación Android
 
-Nativa, en Kotlin y Jetpack Compose. Los cálculos son los de `packages/core`, ejecutados en QuickJS. Estado: funciona sin la web (fase 5): alta, plan y su edición, calendario, sesiones, evaluación mensual, progreso, misiones, Arsenal y ejercicios propios. Solo el PDF del plan sigue siendo de la web.
+Nativa, en Kotlin y Jetpack Compose. Los cálculos son los de `packages/core`, ejecutados en QuickJS. Estado: funciona sin la web y con versión firmada (fase 6): alta, plan y su edición, calendario, sesiones, evaluación mensual, progreso, misiones, Arsenal y ejercicios propios. Solo el PDF del plan sigue siendo de la web.
 
 | Módulo | Contenido |
 |---|---|
 | `core-bridge` | `Engine` ejecuta el motor; `SelfCheck` lo compara con la web; clases Kotlin generadas |
-| `data` | `Hunter` une motor y datos; `Store`, única puerta a Room; `Package` comprime los archivos `.hunter` |
+| `data` | `Hunter` une motor y datos; `Store`, única puerta a Room; `Package` comprime los archivos `.hunter` y `Lock` los cifra |
 | `app` | Pantallas (`ui/`), temporizador (`Rest`), recordatorios (`Reminder`) y navegación |
 
 ## Compilar
@@ -17,6 +17,18 @@ Desde la raíz del repositorio:
 ```
 
 El APK queda en `apps/android/app/build/outputs/apk/debug/app-debug.apk`. Hace falta `npm install` previo, JDK 21 y el SDK de Android (plataforma 37.2). `android.bat` busca `jdk-21` y `android-sdk` en `%USERPROFILE%\tools` si no hay `JAVA_HOME` o `ANDROID_HOME`.
+
+### Versión firmada
+
+```powershell
+.\android.bat :app:assembleRelease
+```
+
+Deja `app-release.apk` en `app/build/outputs/apk/release`. La firma está en `%USERPROFILE%\.hunter-firma` (u otra carpeta, con `HUNTER_FIRMA`), fuera del repositorio. **Haz una copia de esa carpeta en un lugar privado**: sin ella no se puede actualizar la aplicación instalada. Si falta, el APK sale sin firmar.
+
+Antes de cada versión nueva, sube `versionCode` y `versionName` en `app/build.gradle.kts`. Android no acepta un número menor que el instalado.
+
+La firmada (`app.hunter.system`, «Hunter System») y la de pruebas (`app.hunter.system.dev`, «Hunter (pruebas)») son aplicaciones distintas, con datos separados. Se pasan de una a otra con un archivo `.hunter`.
 
 Pruebas, con un teléfono o emulador conectado:
 
@@ -48,6 +60,13 @@ Dentro de la aplicación, el sonido lo pone ella. Fuera, la notificación, porqu
 
 El motor dice qué días tienen sesión pendiente (`reminders`) y `Reminder` programa solo el siguiente con `AlarmManager`. Lo recalcula con cada dato guardado, al reiniciar el teléfono y al cambiar la hora. **Sustituye a WorkManager**, que añadiría permisos de red a la aplicación. Llega a su hora; si en Android 12 se niega el permiso de alarma exacta, puede retrasarse hasta una hora.
 
+## Accesibilidad
+
+- Controles de 48 dp o más, con nombre para el lector de pantalla. Cada pantalla se anuncia al abrirse y los errores se leen al aparecer.
+- Los bordes de campos y opciones contrastan 3:1 con el fondo; los textos, 4,5:1.
+- La letra del sistema se respeta. Con letra grande, las cifras pasan a una columna.
+- Las gráficas se leen como una lista de valores.
+
 ## Privacidad
 
 Sin permiso de Internet y con la copia en la nube desactivada. Permisos: alarma exacta, notificaciones y vibración para el descanso y los recordatorios, y aviso de reinicio para volver a programarlos. Las fotos se eligen con el selector de Android, sin permiso. Desinstalar borra los datos, así que Hoy recuerda guardar un respaldo cuando hay tres sesiones sin copiar y la última copia tiene más de un mes o no existe.
@@ -69,4 +88,6 @@ En el emulador, en modo avión: alta, sesión completa con sustitución, cierre 
 
 En el teléfono Samsung: coinciden los 169 casos, el descanso cuenta, vibra y suena con la pantalla apagada, y el archivo de una sesión completa se importa bien en la web.
 
-Falta en un teléfono real lo nuevo de la fase 5, en especial los recordatorios. También falta probar en Android 8, el mínimo admitido.
+Con la versión firmada, en el emulador: respaldo con contraseña desde la de pruebas, restaurado en la firmada con la sesión en curso, y actualización encima sin perder nada. Lo que cifra el móvil lo abre la web, y al revés.
+
+Falta en un teléfono real lo nuevo de las fases 5 y 6, en especial los recordatorios. También falta escuchar la aplicación con TalkBack y probar en Android 8, el mínimo admitido.

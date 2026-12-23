@@ -45,7 +45,7 @@ Lo que se publica es solo la aplicación, nunca tus datos.
 - Viven en IndexedDB, dentro de ese navegador y ese dispositivo. No se sincronizan.
 - **Haz respaldos** en *Más → Pasar datos* o en *Ajustes y respaldo*. Si borras los datos del navegador, se pierden. Los `.json` anteriores siguen valiendo.
 - Para usar varios equipos, entra en *Más → Pasar datos*: guarda un archivo `.hunter` en uno y ábrelo en el otro. Se combinan los datos de ambos, verás los cambios antes de guardar y puedes deshacerlo. No hace falta Internet.
-- Los archivos no van cifrados. Incluyen tu perfil y lo que hayas anotado sobre tu salud: guárdalos en un lugar privado.
+- En *Pasar datos* puedes proteger los archivos con contraseña. Si la olvidas, no se pueden abrir. Sin ella no van cifrados, e incluyen tu perfil y lo que hayas anotado sobre tu salud: guárdalos en un lugar privado.
 
 ## Arsenal: tu equipo
 

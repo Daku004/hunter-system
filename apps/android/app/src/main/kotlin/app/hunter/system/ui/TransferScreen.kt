@@ -16,7 +16,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -41,6 +44,11 @@ import kotlinx.serialization.json.put
         Panel("Enviar") {
             if (t.open) Note(Notice("warn", "La sesión en curso no se incluye en las transferencias hasta que la termines."))
             Input("Nombre de este equipo", name, { name = it; model.act("renameDevice", buildJsonObject { put("name", it) }) }, hint = "El otro equipo lo verá al recibir tus datos.")
+            Switched("Proteger los archivos con contraseña", "Se aplica a lo que guardes desde esta pantalla, también al respaldo.", protect) { protect = it; password = ""; repeat = "" }
+            if (protect) {
+                Secret("Contraseña", password, { password = it }, t.passwordHint); Secret("Repite la contraseña", repeat, { repeat = it })
+                Note(Notice("warn", "Si la olvidas, nadie podrá abrir ese archivo. No se guarda en ningún sitio."))
+            }
             t.peers.forEach { p -> Action("Solo lo nuevo para «${p.name}»", { make("incremental", p.id) }, Modifier.fillMaxWidth(), enabled = !model.sending) }
             Action("Guardar archivo con todo mi progreso", { make("transferencia") }, Modifier.fillMaxWidth(), Kind.Main, !model.sending)
             if (t.peers.isNotEmpty()) Dim("Lo nuevo se calcula desde el último archivo que recibiste de ese equipo. Si dudas, envía todo: no se duplica nada.", small = true)
@@ -51,14 +59,7 @@ import kotlinx.serialization.json.put
             Dim(if (protect) "El archivo irá cifrado con tu contraseña." else "El archivo no va cifrado e incluye tus limitaciones físicas y tu historial. Envíalo solo a equipos tuyos o protégelo con contraseña.", small = true)
         }
         Receive()
-        Panel("Contraseña (opcional)") {
-            Switched("Proteger los archivos con contraseña", "Se aplica a lo que guardes desde esta pantalla, también al respaldo.", protect) { protect = it; password = ""; repeat = "" }
-            if (protect) {
-                Secret("Contraseña", password, { password = it }, t.passwordHint); Secret("Repite la contraseña", repeat, { repeat = it })
-                Note(Notice("warn", "Si la olvidas, nadie podrá abrir ese archivo. No se guarda en ningún sitio."))
-            }
-        }
-        Panel("Respaldo completo") { Dim("Una copia de todo, también de los ajustes de este teléfono, para guardarla o restaurarla más adelante."); Action("Guardar respaldo", { make("respaldo") }, enabled = !model.sending) }
+        Panel("Respaldo completo") { Dim("Una copia de todo, también de los ajustes de este teléfono, para guardarla o restaurarla más adelante." + if (protect) " Irá cifrada con tu contraseña." else ""); Action("Guardar respaldo", { make("respaldo") }, enabled = !model.sending) }
         Panel("Deshacer") {
             if (t.undo == null) Dim("Antes de cada importación se guarda una copia para poder volver atrás.")
             else { Dim("Hay una copia de cómo estaban tus datos el ${t.undo}, antes de la última importación. Al recuperarla se pierde lo registrado después."); Action("Volver a esa copia", { undo = true }) }
@@ -86,7 +87,7 @@ import kotlinx.serialization.json.put
             Action(if (r.busy) "Abriendo…" else "Abrir con contraseña", { model.unlock(key) }, Modifier.fillMaxWidth(), Kind.Main, key.isNotEmpty() && !r.busy)
             Action("Cancelar", model::closeFile, Modifier.fillMaxWidth(), Kind.Ghost, !r.busy)
         }
-        r.done?.let { Text("Datos guardados", fontWeight = FontWeight.Medium); Bullets(it) }
+        r.done?.let { Text("Datos guardados", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.Medium); Bullets(it) }
         val p = if (r.opened > 0) load<Preview>("preview", r.input, r.opened)?.value else null
         if (p != null) {
             HorizontalDivider()
