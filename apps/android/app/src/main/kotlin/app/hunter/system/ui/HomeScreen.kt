@@ -1,5 +1,6 @@
 package app.hunter.system.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -8,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.hunter.system.Nav
@@ -33,11 +36,26 @@ import kotlinx.serialization.json.put
             n != null -> Next(n, nav)
             !h.active && h.proposal == null -> Panel("Sin plan activo") { Dim("Genera un plan a partir de tu perfil para empezar."); Action("Generar un plan", { model.act("propose") { nav.open("proposal") } }, Modifier.fillMaxWidth(), Kind.Main) }
         }
-        Panel("Misiones de hoy") { h.missions.forEach { m -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.width(24.dp)) { if (m.done) Icon("check", color = Ink.good) else Icon("clock", color = Ink.dim) }
-            Column(Modifier.weight(1f)) { Text(m.title, fontWeight = FontWeight.Medium); Dim(m.detail, small = true) }; Dim("${m.xp} XP", small = true)
-        } } }
+        Panel("Misiones de hoy") { h.missions.forEach { key(it.id) { MissionRow(it) } } }
         Panel("Tu progreso") { h.stats.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { pair.forEach { (label, value) -> Column(Modifier.weight(1f)) { Text(value, style = MaterialTheme.typography.headlineSmall); Dim(label, small = true) } } } } }
+    }
+}
+
+@Composable private fun MissionRow(m: Mission) {
+    val model = LocalModel.current; var busy by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.width(24.dp)) { if (m.done) Icon("check", color = Ink.good) else Icon("clock", color = Ink.dim) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(m.title, Modifier.weight(1f), fontWeight = FontWeight.Medium); Dim("${m.xp} XP", small = true) }
+            Dim(m.detail, small = true)
+            m.track?.let { t ->
+                Column(Modifier.clearAndSetSemantics { contentDescription = "${m.title}: ${t.text}" }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { t.days.forEach { d -> Box(Modifier.size(26.dp).border(1.dp, if (d.done) Ink.good else Ink.edge), Alignment.Center) { Text(d.letter, color = if (d.done) Ink.good else Ink.dim, style = MaterialTheme.typography.bodySmall) } } }
+                    Dim(t.text, small = true)
+                }
+            }
+            m.action?.let { Action(it, { busy = true; model.act("check", buildJsonObject { put("missionId", m.id) }, failed = { busy = false }) { busy = false } }, enabled = !busy, icon = "check", tall = false) }
+        }
     }
 }
 

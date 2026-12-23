@@ -13,7 +13,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class Options(val levels: List<Option>, val goals: List<Option>, val muscles: List<Option>, val joints: List<Option>, val tags: List<Option>, val days: List<String>, val presets: List<GearPreset>, val gear: List<GearGroup>)
 @Serializable data class ProfileCheck(val alias: String, val age: String, val height: String, val weight: String, val goals: String, val days: String, val kg: Double? = null)
 
-@Serializable data class Mission(val title: String, val detail: String, val done: Boolean, val xp: Int)
+@Serializable data class TrackDay(val letter: String, val done: Boolean)
+@Serializable data class Track(val days: List<TrackDay>, val text: String)
+/** `action` es el botón para confirmarla a mano; `track`, sus últimos 7 días. */
+@Serializable data class Mission(val id: String, val title: String, val detail: String, val done: Boolean, val xp: Int, val action: String? = null, val track: Track? = null)
 @Serializable data class PlanItem(val exerciseId: String, val name: String, val dose: String, val load: String, val open: Boolean, val detail: String, val missing: String)
 @Serializable data class DayPlan(val id: String, val title: String, val detail: String, val items: List<PlanItem>)
 @Serializable data class NextSlot(val kind: String, val title: String, val programId: String = "", val slotId: String = "", val hot: Boolean = true, val name: String = "", val date: String = "", val focus: String = "", val info: String = "", val action: String = "", val notes: List<Notice> = emptyList(), val day: List<PlanItem> = emptyList())

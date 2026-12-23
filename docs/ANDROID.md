@@ -63,4 +63,6 @@ Versión de desarrollo. Emulador de Android 17 en un Ryzen 5 7600X y teléfono S
 
 En el emulador, en modo avión: alta, sesión completa con sustitución, cierre de la aplicación a mitad, descanso con pantalla apagada, envío a la web y vuelta con lo nuevo.
 
-Falta en un teléfono real: una sesión completa, el sonido y la vibración, y compartir el archivo. También falta probar en Android 8, el mínimo admitido.
+En el teléfono Samsung: coinciden los 169 casos, y el descanso cuenta bien y vibra al terminar.
+
+Falta en un teléfono real: el sonido del descanso y pasar una sesión completa a la web. También falta probar en Android 8, el mínimo admitido.

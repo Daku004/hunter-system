@@ -6,8 +6,9 @@ import { inventoryOf } from '@hunter/core/arsenal/inventory'
 import { comparable, performances } from '@hunter/core/adaptation/performance'
 import { fmtWeight, fromUnit } from '@hunter/core/lib/units'
 import { computeRewards, type Notice } from '@hunter/core/rpg/rewards'
+import { dailyMissions } from '@hunter/core/rpg/missions'
 import * as Gyms from '@hunter/core/rules/gyms'
-import { makeProfile } from '@hunter/core/rules/journal'
+import { makeProfile, missionCheck } from '@hunter/core/rules/journal'
 import * as Plan from '@hunter/core/rules/plan'
 import * as Live from '@hunter/core/rules/session'
 import { TABLES, makeBackup, parseBackup, type Backup } from '@hunter/core/transfer/backup'
@@ -61,6 +62,13 @@ export const actions = {
   propose: (c: Ctx): Outcome => ({ changes: { remove: { programs: c.db.programs.filter((p) => p.status === 'propuesto').map((p) => p.id) }, put: { programs: [Plan.freshProposal(snapshot(c.db), inventory(c.db), c.env)] } } }),
   approve: (c: Ctx, i: { programId: string; startDate: string }) => rewarded(c, { put: { programs: Plan.approve(c.db.programs.find((p) => p.id === i.programId), c.db.programs, c.db.sessions, c.db.profile[0], i.startDate, c.env) } }),
   reject: (c: Ctx, i: { programId: string }): Outcome => ({ changes: { put: { programs: [Plan.reject(find(c.db.programs, i.programId, 'Esa propuesta ya no existe.'), c.env)] } } }),
+
+  /** Confirma una tarea de hoy de las que se marcan a mano. */
+  check: (c: Ctx, i: { missionId: string }): Outcome => {
+    const m = dailyMissions(snapshot(c.db), c.env.today).find((x) => x.id === i.missionId)
+    if (!m?.manual) throw new Error('Esa tarea no se puede marcar a mano.')
+    return m.done ? {} : rewarded(c, { put: { checks: [missionCheck(m.id, c.env)] } })
+  },
 
   // ── Sesión
   begin: (c: Ctx, i: { programId: string; slotId: string }): Outcome => {

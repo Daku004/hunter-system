@@ -9,7 +9,7 @@ import { draw, mix, type Ink, type Pose, type Prim } from '@hunter/core/illustra
 import { POSES } from '@hunter/core/illustrations/poses'
 import { addDays, diffDays, fmtDay, fmtShort, toISO } from '@hunter/core/lib/dates'
 import { displayValue, fmtWeight, fromUnit, needsWeight, toUnit } from '@hunter/core/lib/units'
-import { activeMissions } from '@hunter/core/rpg/missions'
+import { activeMissions, confirmLabel, tracking } from '@hunter/core/rpg/missions'
 import { profileErrors } from '@hunter/core/rules/profile'
 import { sessionStatus, setDefaults } from '@hunter/core/rules/session'
 import { minutesOf, overview } from '@hunter/core/stats/stats'
@@ -132,7 +132,7 @@ export const views = {
     const { db } = c, { today } = c.env, snap = snapshot(db), st = overview(snap, today), p = activeOf(c), proposal = proposalOf(c)
     return {
       alias: db.profile[0].alias, level: st.level.level, rank: st.rank, xp: st.level.into, xpNeed: st.level.need, proposal: proposal ? proposal.name : null, fit: p && !proposal ? gymFit(c, p) : null, active: !!p, next: p ? next(c, p) : null,
-      missions: activeMissions(snap, today).daily.map((m) => ({ title: m.title, detail: m.detail, done: m.done, xp: m.xp })),
+      missions: activeMissions(snap, today).daily.map((m) => ({ id: m.id, title: m.title, detail: m.detail, done: m.done, xp: m.xp, action: m.manual && !m.done ? confirmLabel(m.id) : null, track: m.manual ? tracking(db.checks, m.id, today) : null })),
       stats: [['Días entrenados este mes', `${st.monthWorkouts}`], ['Esta semana', st.weekPlanned ? `${st.weekDone} de ${st.weekPlanned}` : `${st.weekDone}`], ['Semanas seguidas', `${st.streak}`], ['Récords personales', `${st.records.length}`]],
     }
   },

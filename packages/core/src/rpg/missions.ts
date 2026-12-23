@@ -1,7 +1,7 @@
 /** Misiones derivadas de los datos. El descanso programado y las pausas por salud nunca penalizan. */
-import type { Muscle, Program, Session } from '@hunter/core/domain/schemas'
+import type { MissionCheck, Muscle, Program, Session } from '@hunter/core/domain/schemas'
 import { needsWeight } from '@hunter/core/lib/units'
-import { addDays } from '@hunter/core/lib/dates'
+import { addDays, weekday } from '@hunter/core/lib/dates'
 import { doneSets, finished, onePerSlot } from '@hunter/core/adaptation/performance'
 import { cycleFinished, currentWeek, programSessions } from '@hunter/core/training/schedule'
 import type { Snapshot } from '@hunter/core/stats/stats'
@@ -15,6 +15,15 @@ export interface Mission {
 }
 const m = (x: Omit<Mission, 'done'>): Mission => ({ ...x, now: Math.min(x.now, x.need), done: x.need > 0 && x.now >= x.need })
 const entryLogged = (s: Session) => s.entries.filter((e) => doneSets(e).length || e.discomfort === 'dolor').length
+
+/** Texto del botón de las misiones que se confirman a mano. */
+export const confirmLabel = (id: string) => (id === 'objetivos' ? 'Ya los he revisado' : 'La he cumplido')
+/** Seguimiento de una tarea confirmada a mano: los últimos 7 días, con hoy al final. No juzga los días en blanco. */
+export function tracking(checks: MissionCheck[], id: string, today: string) {
+  const dates = new Set(checks.filter((c) => c.missionId === id).map((c) => c.date))
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((date) => ({ date, letter: 'LMXJVSD'[weekday(date)], done: dates.has(date) }))
+  return { days, text: `${days.filter((x) => x.done).length} de los últimos 7 días` }
+}
 
 export function dailyMissions(d: Snapshot, date: string): Mission[] {
   const p = d.programs.find((x) => x.status === 'activo') ?? d.programs.find((x) => x.status === 'archivado' && x.schedule.some((s) => s.date === date))
