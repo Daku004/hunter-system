@@ -10,6 +10,10 @@ export const displayValue = (kg: number, u: Unit) =>
 export const fmtWeight = (kg: number | null | undefined, u: Unit, ex?: Pick<Exercise, 'perHand'>) =>
   kg == null ? 'Por calibrar' : `${String(displayValue(kg, u)).replace('.', ',')} ${u}${ex?.perHand ? ' por mano' : ''}`
 
+/** Número tal como se escribe en una casilla. Vacío es null; lo que no es un número, NaN. */
+export const readNumber = (s: string) => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')))
+export const writeNumber = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
+
 /** Salto mínimo de carga realista según el equipo, en kg. */
 export function loadStepKg(ex: Pick<Exercise, 'loadType'>, u: Unit): number {
   const kgSteps = { barra: 2.5, mancuerna: 2, maquina: 5, polea: 2.5, kettlebell: 4, banda: 0, corporal: 2.5, asistida: 5, cardio: 0 }

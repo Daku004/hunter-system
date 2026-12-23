@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import type { SetLog } from '@hunter/core/domain/schemas'
-import { phaseLabel } from '@hunter/core/domain/labels'
+import { phaseLabel, programLabel } from '@hunter/core/domain/labels'
 import { excludeSession, reviseSession } from '@/storage/actions'
 import { attempt } from '@/ui/noticeQueue'
 import { doneSets, entryVolume, finished } from '@hunter/core/adaptation/performance'
@@ -9,6 +8,7 @@ import { ACHIEVEMENTS } from '@hunter/core/rpg/achievements'
 import { fmtDone, fmtLoad, fmtReps } from '@hunter/core/training/load'
 import { displayValue, fmtWeight, fromUnit, toUnit } from '@hunter/core/lib/units'
 import { fmtDay, fmtShort, toISO } from '@hunter/core/lib/dates'
+import { fixSet } from '@hunter/core/rules/journal'
 import { minutesOf } from '@hunter/core/stats/stats'
 import { useData, useProfile } from '@/ui/data'
 import { Chips, Empty, Icon, Page, Panel, Stat, Warn } from '@/ui/kit'
@@ -28,7 +28,7 @@ export function History() {
       <Chips label="Sección" value={[tab]} onChange={([v]) => setSp({ ver: v }, { replace: true })} options={TABS} />
       <Panel>
         {tab === 'sesiones' && (ses.length ? <><ul className="divide-y divide-edge">{ses.slice(0, n).map((s) => <li key={s.id}><Link className={link} to={`/historial/sesion/${s.id}`}><span><b className="font-medium">{s.dayName}</b><span className="block text-sm text-dim">{fmtDay(s.date)} · {s.entries.reduce((a, e) => a + doneSets(e).length, 0)} series · {Math.round(minutesOf(s))} min{s.status === 'parcial' && ' · Parcial'}{s.excluded && ' · Fuera de los cálculos'}</span></span><Icon name="right" /></Link></li>)}</ul>{ses.length > n && <button className="btn mt-3 w-full" onClick={() => setN(n + 30)}>Mostrar más</button>}</> : <Empty>Tus entrenamientos aparecerán aquí al terminarlos.</Empty>)}
-        {tab === 'planes' && (plans.length ? <ul className="divide-y divide-edge">{plans.map((p) => <li key={p.id}><Link className={link} to={`/historial/plan/${p.id}`}><span><b className="font-medium">{p.name}</b><span className="block text-sm text-dim">Desde el {fmtShort(p.startDate)} · {{ activo: 'Activo', archivado: 'Terminado', rechazado: 'Rechazado', propuesto: 'Propuesto' }[p.status]}</span></span><Icon name="right" /></Link></li>)}</ul> : <Empty>Aún no has tenido planes.</Empty>)}
+        {tab === 'planes' && (plans.length ? <ul className="divide-y divide-edge">{plans.map((p) => <li key={p.id}><Link className={link} to={`/historial/plan/${p.id}`}><span><b className="font-medium">{p.name}</b><span className="block text-sm text-dim">Desde el {fmtShort(p.startDate)} · {programLabel[p.status]}</span></span><Icon name="right" /></Link></li>)}</ul> : <Empty>Aún no has tenido planes.</Empty>)}
         {tab === 'informes' && (d.reports.length ? <ul className="divide-y divide-edge">{[...d.reports].sort((a, b) => b.createdAt - a.createdAt).map((r) => <li key={r.id}><Link className={link} to={`/informe/${r.id}`}><span><b className="font-medium">{r.programName}</b><span className="block text-sm text-dim">{fmtShort(r.from)} a {fmtShort(r.to)} · {Math.round(r.compliance * 100)} % de cumplimiento</span></span><Icon name="right" /></Link></li>)}</ul> : <Empty>El primer informe llegará con tu evaluación mensual.</Empty>)}
         {tab === 'records' && <RecordList list={d.stats.records} />}
         {tab === 'logros' && (d.achievements.length ? <ul className="divide-y divide-edge">{[...d.achievements].sort((a, b) => b.at - a.at).map((a) => { const x = ACHIEVEMENTS.find((y) => y.id === a.id); return x && <li key={a.id} className="flex items-center gap-3 py-3"><span className="text-arcane"><Icon name="trophy" size={26} /></span><span className="flex-1"><b className="font-medium">{x.title}</b><span className="block text-sm text-dim">{x.detail}</span></span><span className="num text-dim">{fmtShort(toISO(new Date(a.at)))}</span></li> })}</ul> : <Empty action={<Link className="btn" to="/misiones">Ver todos los logros</Link>}>Todavía no has desbloqueado logros.</Empty>)}
@@ -44,7 +44,7 @@ export function SessionPage() {
   const vol = s.entries.reduce((a, e) => a + entryVolume(e, d.map.get(e.exerciseId)), 0), recs = d.stats.records.filter((r) => r.date === s.date && s.entries.some((e) => e.exerciseId === r.exerciseId))
   const twins = s.scheduledId ? d.sessions.filter((x) => x.id !== s.id && x.programId === s.programId && x.scheduledId === s.scheduledId && finished(x)).length : 0
   const xp = d.xp.filter((x) => x.date === s.date && x.kind !== 'logro').reduce((a, x) => a + x.amount, 0)
-  const fix = (eid: string, i: number, o: Partial<SetLog>) => attempt(() => reviseSession(s.id, (x) => { const e = x.entries.find((y) => y.id === eid)!; e.sets[i] = { ...e.sets[i], ...o }; const y = e.sets[i]; if (!y.reps) y.done = false; else if ('reps' in o) y.done = true }))
+  const fix = (eid: string, i: number, o: { weightKg?: number; reps?: number }) => attempt(() => reviseSession(s.id, (x) => { const e = x.entries.find((y) => y.id === eid)!; e.sets[i] = fixSet(e.sets[i], o) }))
   return (
     <Page title={s.dayName} sub={`${fmtDay(s.date)} · Semana ${s.week}, ${phaseLabel[s.phase].toLowerCase()} · ${s.status === 'completada' ? 'Completada' : 'Parcial'}${s.gymName ? ` · ${s.gymName}` : ''}`} action={<div className="flex gap-2"><button className="btn" onClick={() => setEdit(!edit)}>{edit ? 'Listo' : 'Corregir datos'}</button><button className="btn btn-main" onClick={() => nav('/')}>Inicio</button></div>}>
       <Panel hot><dl className="grid grid-cols-2 gap-4 sm:grid-cols-4"><Stat label="Series" value={s.entries.reduce((a, e) => a + doneSets(e).length, 0)} /><Stat label="Duración" value={`${Math.round(minutesOf(s))} min`} /><Stat label="Volumen" value={`${Math.round(toUnit(vol, p.unit)).toLocaleString('es')} ${p.unit}`} /><Stat label="XP del día" value={`+${xp}`} /></dl></Panel>

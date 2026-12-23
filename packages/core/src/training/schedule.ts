@@ -33,6 +33,12 @@ export function buildSchedule(days: PlanDay[], weekdays: number[], start: string
   return out
 }
 
+/** Lo previsto y lo hecho en una fecha. Una sesión hecha otro día aparece en la fecha en que se hizo. */
+export function agenda(programs: Program[], sessions: Session[], today: string, date: string) {
+  const slots = programs.filter((p) => p.status === 'activo' || p.status === 'archivado').flatMap((program) => program.schedule.filter((s) => s.date === date).map((slot) => ({ program, slot, state: slotState(slot, programSessions(program, sessions), today) })))
+    .filter((x) => x.program.status === 'activo' || x.state === 'completada' || x.state === 'parcial')
+  return { slots, extra: sessions.filter((s) => s.date === date && s.status !== 'activa' && !slots.some((x) => x.slot.id === s.scheduledId && x.program.id === s.programId)) }
+}
 export type SlotState = 'completada' | 'parcial' | 'activa' | 'omitida' | 'hoy' | 'pendiente' | 'atrasada'
 export function slotState(s: Scheduled, sessions: Session[], today: string): SlotState {
   const ses = sessions.find((x) => x.scheduledId === s.id && !x.excluded)
@@ -60,7 +66,7 @@ export const currentWeek = (p: Program, today: string) => Math.min(p.weeks, Math
 /** Mueve las sesiones pendientes desde hoy a los nuevos días de la semana; lo ya hecho no se toca. */
 export function remapWeekdays(p: Program, sessions: Session[], weekdays: number[], today: string): Scheduled[] {
   const own = programSessions(p, sessions)
-  const fresh = buildSchedule(p.days, weekdays, p.startDate, p.weeks)
+  const fresh = buildSchedule(p.days, pickDays(weekdays, p.days.length), p.startDate, p.weeks)
   return p.schedule.map((s) => {
     if (!['hoy', 'pendiente'].includes(slotState(s, own, today))) return s
     const target = fresh.find((f) => f.id === s.id)

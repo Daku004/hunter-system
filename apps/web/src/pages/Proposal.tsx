@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { PlanChange } from '@hunter/core/domain/schemas'
-import { phaseLabel } from '@hunter/core/domain/labels'
+import { changeLabel, phaseLabel } from '@hunter/core/domain/labels'
 import { approveProgram, proposeFresh, rejectProgram, toggleChange } from '@/storage/actions'
 import { attempt } from '@/ui/noticeQueue'
 import { addDays, fmtDay } from '@hunter/core/lib/dates'
@@ -10,8 +9,6 @@ import { Confirm, Empty, Field, Page, Panel, Warn } from '@/ui/kit'
 import { DayCard } from '@/ui/DayCard'
 import { GymFit } from '@/ui/Gear'
 import { ExportPlan } from '@/ui/ExportPlan'
-
-const typeLabel: Record<PlanChange['type'], string> = { carga: 'Carga', series: 'Series', repeticiones: 'Repeticiones', ejercicio: 'Cambio de ejercicio', descarga: 'Recuperación', mantener: 'Se mantiene', estructura: 'Estructura' }
 
 export function Proposal() {
   const { proposal: p, active, today, reports, sessions } = useData()
@@ -33,7 +30,7 @@ export function Proposal() {
             return (
               <li key={c.id} className="py-3"><label className="flex items-start gap-3">
                 <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[#38b6ff]" checked={c.accepted} disabled={fixed} onChange={(e) => attempt(() => toggleChange(p.id, c.id, e.target.checked))} />
-                <span><span className="tag mr-2">{typeLabel[c.type]}</span><b className="font-medium">{c.summary}</b><span className="mt-0.5 block text-dim">{c.reason}</span></span>
+                <span><span className="tag mr-2">{changeLabel[c.type]}</span><b className="font-medium">{c.summary}</b><span className="mt-0.5 block text-dim">{c.reason}</span></span>
               </label></li>)
           })}</ul> : <p className="text-dim">No hay cambios que aplicar: los datos aconsejan mantener el plan.</p>}
           {p.baseDays && real.some((c) => c.type !== 'estructura') && <p className="mt-2 text-sm text-dim">Desmarca lo que no quieras. Si editas un ejercicio a mano, los cambios marcados quedarán fijados.</p>}

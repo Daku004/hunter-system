@@ -3,29 +3,23 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { GEAR_CATEGORIES, GEAR_STATUS, MUSCLES, PATTERNS, RESISTANCES, TEMP_STATUS, type Gear, type GearCategory, type GymItem, type TempStatus } from '@hunter/core/domain/schemas'
 import { gearCategoryLabel, gearStatusLabel, muscleLabel, patternLabel, resistanceLabel } from '@hunter/core/domain/labels'
-import { exercisesWith } from '@hunter/core/arsenal/inventory'
+import { configText, exercisesWith } from '@hunter/core/arsenal/inventory'
 import { GEAR } from '@hunter/core/data/equipment'
 import { activateGym, addToGym, createGym, deleteCustomGear, deleteGym, duplicateGym, duplicateItem, removeItemFromGym, renameGym, saveCustomGear, saveItem, setTemp } from '@/storage/arsenal'
 import { proposeFresh } from '@/storage/actions'
 import { attempt } from '@/ui/noticeQueue'
 import { imageToDataUrl } from '@/lib/files'
-import { fmtWeight, fromUnit, toUnit } from '@hunter/core/lib/units'
-import { uid } from '@/lib/env'
+import { blankGear, loadForm, measured, readLoad } from '@hunter/core/rules/gyms'
+import { env } from '@/lib/env'
 import { useData, useProfile } from '@/ui/data'
 import { Chips, Confirm, Empty, Field, Icon, Modal, Page, Panel, Stat, Warn } from '@/ui/kit'
 import { GearImage, GearOptions, GymFit, plain } from '@/ui/Gear'
 
 const statusTone = { disponible: 'text-good', ocupada: 'text-warn', 'fuera-servicio': 'text-bad', 'no-disponible': 'text-warn' }
-export function configText(i: Pick<GymItem, 'resistance' | 'unit' | 'minKg' | 'maxKg' | 'stepKg'>) {
-  if (i.resistance === 'ninguna') return 'Sin carga medible'
-  if (i.resistance === 'banda') return resistanceLabel.banda
-  const w = (k: number) => fmtWeight(k, i.unit), range = i.minKg != null && i.maxKg != null ? `de ${w(i.minKg)} a ${w(i.maxKg)}` : i.maxKg != null ? `hasta ${w(i.maxKg)}` : i.minKg != null ? `desde ${w(i.minKg)}` : ''
-  return [resistanceLabel[i.resistance], i.stepKg ? `saltos de ${w(i.stepKg)}` : '', range].filter(Boolean).join(' · ')
-}
 type Panel_ = { k: 'add' } | { k: 'custom'; old?: Gear } | { k: 'item'; id: string } | { k: 'gym'; mode: 'new' | 'rename' } | { k: 'del' } | null
 
 export function Arsenal() {
-  const d = useData(), nav = useNavigate(), { gyms, gym, temp, active } = d
+  const d = useData(), me = useProfile(), nav = useNavigate(), { gyms, gym, temp, active } = d
   const [q, setQ] = useState(''), [cat, setCat] = useState<GearCategory | ''>(''), [st, setSt] = useState(''), [panel, setPanel] = useState<Panel_>(null), [busy, setBusy] = useState(false)
   if (!gym) return <Page title="Arsenal del cazador"><Panel><Empty action={<button className="btn btn-main" onClick={() => setPanel({ k: 'gym', mode: 'new' })}>Crear gimnasio</button>}>Aún no tienes ningún gimnasio.</Empty></Panel>{panel?.k === 'gym' && <GymForm mode="new" onClose={() => setPanel(null)} />}</Page>
   const tempOf = (id: string) => temp.find((t) => t.id === id && t.until > Date.now())?.status
@@ -52,7 +46,7 @@ export function Arsenal() {
       <Panel title="Usar este inventario en el plan"><p className="text-dim">{d.active ? 'Si has cambiado el equipo, puedes pedir una propuesta nueva. Tu plan actual sigue igual hasta que la apruebes.' : 'Genera una propuesta con el equipo de este gimnasio.'}</p><button className="btn mt-3" disabled={busy} onClick={async () => { setBusy(true); if (await attempt(proposeFresh)) nav('/propuesta'); setBusy(false) }}>Generar propuesta con «{gym.name}»</button></Panel>
 
       {panel?.k === 'add' && <AddGear gymId={gym.id} onClose={() => setPanel(null)} onCustom={(old) => setPanel({ k: 'custom', old })} />}
-      {panel?.k === 'custom' && <GearForm title={panel.old ? 'Editar en el catálogo' : 'Equipo personalizado'} start={panel.old ?? blank()} catalog onClose={() => setPanel(null)} onSave={async (g) => { await saveCustomGear(g as Gear); if (!panel.old) await addToGym(gym.id, [g.id]) }} />}
+      {panel?.k === 'custom' && <GearForm title={panel.old ? 'Editar en el catálogo' : 'Equipo personalizado'} start={panel.old ?? blankGear(me.unit, env())} catalog onClose={() => setPanel(null)} onSave={async (g) => { await saveCustomGear(g as Gear); if (!panel.old) await addToGym(gym.id, [g.id]) }} />}
       {item && <ItemSheet key={item.id} gymId={gym.id} item={item} temp={tempOf(item.id)} onClose={() => setPanel(null)} />}
       {panel?.k === 'gym' && <GymForm mode={panel.mode} onClose={() => setPanel(null)} />}
       <Confirm open={panel?.k === 'del'} title={`Eliminar «${gym.name}»`} body={`Se borra su inventario de ${gym.items.length} equipos. Tus planes y entrenamientos anteriores conservan el nombre del gimnasio y del equipo usado.`} action="Eliminar" danger onNo={() => setPanel(null)} onYes={async () => { await attempt(() => deleteGym(gym.id), 'Gimnasio eliminado'); setPanel(null) }} />
@@ -81,21 +75,15 @@ function AddGear({ gymId, onClose, onCustom }: { gymId: string; onClose: () => v
   )
 }
 
-const blank = (): Gear => ({ id: uid('eq-'), name: '', alias: '', category: 'maquinas', kind: 'Personalizado', muscles: [], patterns: [], resistance: 'placas', unit: 'kg', minKg: null, maxKg: null, stepKg: null, custom: true })
 /** Formulario común para una ficha del catálogo propio o un equipo del inventario. */
 function GearForm<T extends Gear | GymItem>({ title, start, catalog, onSave, onClose, children }: { title: string; start: T; catalog?: boolean; onSave: (g: T) => Promise<unknown>; onClose: () => void; children?: React.ReactNode }) {
-  const p = useProfile(), fresh = catalog && !start.name
-  const [g, setG] = useState<T>(fresh ? { ...start, unit: p.unit } : start)
-  const show = (k: number | null) => (k == null ? '' : String(Math.round(toUnit(k, start.unit) * 100) / 100).replace('.', ','))
-  const [n, setN] = useState({ min: show(start.minKg), max: show(start.maxKg), step: show(start.stepKg) }), [err, setErr] = useState('')
-  const set = (o: Partial<GymItem & Gear>) => setG((x) => ({ ...x, ...o })), measured = g.resistance !== 'ninguna' && g.resistance !== 'banda'
-  // Lo escrito es lo que marca el equipo: al cambiar de unidad, el número se mantiene.
-  const read = (s: string) => { if (!s.trim()) return null; const v = Number(s.replace(',', '.')); return Number.isFinite(v) && v >= 0 ? fromUnit(v, g.unit) : NaN }
+  const fresh = catalog && !start.name, [g, setG] = useState<T>(start)
+  const [n, setN] = useState(() => loadForm(start)), [err, setErr] = useState('')
+  const set = (o: Partial<GymItem & Gear>) => setG((x) => ({ ...x, ...o })), hasLoad = measured(g.resistance)
   const save = async () => {
-    const minKg = read(n.min), maxKg = read(n.max), stepKg = read(n.step)
-    if ([minKg, maxKg].some((v) => v != null && !(v <= 1000)) || (stepKg != null && !(stepKg > 0 && stepKg <= 100))) return setErr('Revisa los pesos: usa números positivos, con un incremento mayor que 0.')
-    if (minKg != null && maxKg != null && minKg > maxKg) return setErr('El mínimo no puede superar al máximo.')
-    if (await attempt(async () => { await onSave({ ...g, minKg: measured ? minKg : null, maxKg: measured ? maxKg : null, stepKg: measured ? stepKg : null }); return true }, 'Equipo guardado')) onClose()
+    let load
+    try { load = readLoad(n, g.unit, g.resistance) } catch (e) { return setErr((e as Error).message) }
+    if (await attempt(async () => { await onSave({ ...g, ...load }); return true }, 'Equipo guardado')) onClose()
   }
   const inp = (k: keyof typeof n, label: string) => <Field label={`${label} (${g.unit})`}><input className="field num" inputMode="decimal" placeholder="Sin indicar" value={n[k]} onChange={(e) => setN({ ...n, [k]: e.target.value })} /></Field>
   const custom = catalog || !!('catalogId' in g && !GEAR.some((x) => x.id === g.catalogId))
@@ -103,7 +91,7 @@ function GearForm<T extends Gear | GymItem>({ title, start, catalog, onSave, onC
     <Modal open onClose={onClose} title={title} wide><div className="space-y-4">
       {children}
       <Field label="Nombre"><input className="field" maxLength={80} value={g.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-      {measured && <section><h3>Carga</h3><p className="mb-2 text-sm text-dim">Anota lo que marca el propio equipo. Los kilos de una máquina no equivalen a los de otra. {g.resistance === 'discos' && 'En máquinas de discos cuenta los discos que añades.'}</p>
+      {hasLoad && <section><h3>Carga</h3><p className="mb-2 text-sm text-dim">Anota lo que marca el propio equipo. Los kilos de una máquina no equivalen a los de otra. {g.resistance === 'discos' && 'En máquinas de discos cuenta los discos que añades.'}</p>
         <Chips label="Unidad del equipo" value={[g.unit]} onChange={([unit]) => set({ unit })} options={[{ value: 'kg', label: 'Kilogramos' }, { value: 'lb', label: 'Libras' }] as const} /><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{inp('min', 'Mínimo')}{inp('max', 'Máximo')}{inp('step', 'Incremento')}</div></section>}
       {'status' in g && <div><p className="mb-2 font-medium">Estado en el inventario</p><Chips label="Estado en el inventario" value={[g.status]} onChange={([status]) => set({ status })} options={GEAR_STATUS.map((s) => ({ value: s, label: gearStatusLabel[s] }))} /></div>}
       {'notes' in g && <Field label="Observaciones"><textarea className="field" rows={2} maxLength={2000} placeholder="Ajuste del asiento, ubicación…" value={g.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>}

@@ -4,7 +4,8 @@ import { phaseLabel } from '@hunter/core/domain/labels'
 import { evaluateCycle, proposeFresh } from '@/storage/actions'
 import { attempt } from '@/ui/noticeQueue'
 import { currentWeek, cycleEnd, cycleFinished } from '@hunter/core/training/schedule'
-import { fmtDay, fmtShort, toISO } from '@hunter/core/lib/dates'
+import { earlyText } from '@hunter/core/rules/plan'
+import { fmtShort, toISO } from '@hunter/core/lib/dates'
 import { useData } from '@/ui/data'
 import { Confirm, Empty, Page, Panel } from '@/ui/kit'
 import { DayCard } from '@/ui/DayCard'
@@ -27,7 +28,7 @@ export function Plan() {
       <div className="grid items-start gap-4 xl:grid-cols-2">{p.days.map((d) => <DayCard key={d.id} program={p} day={d} phase={phase} editable />)}</div>
       <Panel hot={ended} title="Evaluación mensual"><p className="text-dim">Analiza tus registros, crea un informe y propone el siguiente ciclo. Tu plan actual no cambia hasta que apruebes el nuevo.</p><button className={`btn mt-3 ${ended ? 'btn-main' : ''}`} disabled={busy} onClick={() => (ended ? evaluate() : setAsk(true))}>{ended ? 'Hacer evaluación' : 'Evaluar antes de terminar'}</button></Panel>
       {p.edits.length > 0 && <Panel><details><summary className="font-display font-semibold">Registro de cambios ({p.edits.length})</summary><ul className="mt-3 space-y-2">{[...p.edits].reverse().map((e, i) => <li key={i} className="flex gap-3"><span className="num w-16 shrink-0 text-dim">{fmtShort(toISO(new Date(e.at)))}</span><span>{e.text} <span className="text-dim">{e.source === 'usuario' ? 'Por ti' : 'Por el sistema'}</span></span></li>)}</ul></details></Panel>}
-      <Confirm open={ask} title="Evaluar antes de tiempo" body={`El ciclo termina el ${fmtDay(cycleEnd(p)).toLowerCase()}. Con menos sesiones habrá menos datos y el sistema será más prudente. Podrás repetir la evaluación más adelante.`} action="Evaluar ahora" onNo={() => setAsk(false)} onYes={evaluate} />
+      <Confirm open={ask} title="Evaluar antes de tiempo" body={earlyText(p)} action="Evaluar ahora" onNo={() => setAsk(false)} onYes={evaluate} />
     </Page>
   )
 }

@@ -7,6 +7,9 @@ import type { Inventory } from '@hunter/core/arsenal/inventory'
 import type { Snapshot } from '@hunter/core/stats/stats'
 import { focusOf, generateProgram } from '@hunter/core/training/generator'
 import { buildSchedule, pickDays, remapWeekdays } from '@hunter/core/training/schedule'
+import { displayValue, fmtWeight, fromUnit, readNumber, writeNumber, type Unit } from '@hunter/core/lib/units'
+import { cycleEnd } from '@hunter/core/training/schedule'
+import { fmtDay } from '@hunter/core/lib/dates'
 import { mapOf, newItem, type World } from './world'
 
 /** Propuesta desde cero a partir del perfil, conservando cargas ya conocidas. */
@@ -56,6 +59,24 @@ export function edit(program: Program, text: string, exercises: Exercise[], env:
   return p
 }
 const inDay = (p: Program, dayId: string, fn: (items: PlanItem[]) => PlanItem[]) => { p.days = p.days.map((d) => (d.id === dayId ? { ...d, items: fn(d.items) } : d)) }
+
+/** Casillas para editar un ejercicio del plan. El peso va en la unidad que marca el equipo. */
+export interface ItemForm { sets: string; repMin: string; repMax: string; rest: string; weight: string; note: string }
+export const itemForm = (i: PlanItem, unit: Unit): ItemForm => ({ sets: `${i.sets}`, repMin: `${i.repMin}`, repMax: `${i.repMax}`, rest: `${i.restSec}`, weight: writeNumber(i.weightKg == null ? null : displayValue(i.weightKg, unit)), note: i.note })
+/** Comprueba lo escrito y dice qué cambia. null si no cambia nada. */
+export function readItem(item: PlanItem, f: ItemForm, unit: Unit, name: string): { patch: Partial<PlanItem>; text: string } | null {
+  const [sets, lo, hi, rest, w] = [f.sets, f.repMin, f.repMax, f.rest, f.weight].map(readNumber)
+  const whole = (n: number | null, min: number, max: number): n is number => Number.isInteger(n) && n! >= min && n! <= max
+  if (!whole(sets, 1, 10) || !whole(lo, 1, 600) || !whole(hi, 1, 600) || !whole(rest, 0, 600)) throw new Error('Usa números enteros: de 1 a 10 series y hasta 600 segundos de descanso.')
+  if (lo > hi) throw new Error('El mínimo de repeticiones no puede superar al máximo.')
+  const kg = w == null ? null : fromUnit(w, unit), note = f.note.slice(0, 500), same = w === (item.weightKg == null ? null : displayValue(item.weightKg, unit))
+  if (kg != null && !(kg >= 0 && kg <= 1000)) throw new Error('Revisa el peso.')
+  const diff = [sets !== item.sets && `series ${item.sets} a ${sets}`, (lo !== item.repMin || hi !== item.repMax) && `repeticiones ${item.repMin}-${item.repMax} a ${lo}-${hi}`, !same && `peso ${fmtWeight(item.weightKg, unit)} a ${fmtWeight(kg, unit)}`, rest !== item.restSec && `descanso ${item.restSec} a ${rest} s`, note !== item.note && 'nota'].filter(Boolean)
+  if (!diff.length) return null
+  return { patch: { sets, repMin: lo, repMax: hi, restSec: rest, note, ...(same ? {} : { weightKg: kg, weightSource: kg == null ? 'por-calibrar' as const : 'manual' as const }) }, text: `${name}: ${diff.join(', ')}.` }
+}
+/** Lo que conviene saber antes de evaluar un ciclo sin terminar. */
+export const earlyText = (p: Program) => `El ciclo termina el ${fmtDay(cycleEnd(p)).toLowerCase()}. Con menos sesiones habrá menos datos y el sistema será más prudente. Podrás repetir la evaluación más adelante.`
 
 export const updateItem = (p: Program, dayId: string, itemId: string, patch: Partial<PlanItem>, text: string, ex: Exercise[], env: Env) =>
   edit(p, text, ex, env, (x) => inDay(x, dayId, (l) => l.map((i) => (i.id === itemId ? { ...i, ...patch } : i))))

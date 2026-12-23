@@ -1,15 +1,12 @@
 import { Link, useParams } from 'react-router-dom'
-import type { Analysis, Muscle } from '@hunter/core/domain/schemas'
-import { muscleLabel } from '@hunter/core/domain/labels'
+import type { Muscle } from '@hunter/core/domain/schemas'
+import { muscleLabel, verdictLabel } from '@hunter/core/domain/labels'
 import { fmtWeight, toUnit } from '@hunter/core/lib/units'
 import { fmtShort } from '@hunter/core/lib/dates'
 import { useData, useProfile } from '@/ui/data'
 import { Bar, Empty, Page, Panel, Stat, Warn } from '@/ui/kit'
 import { RecordList } from '@/ui/RecordList'
 
-const V: Record<Analysis['verdict'], [string, string]> = {
-  'listo-para-subir': ['Listo para subir', 'good'], progresa: ['Progresa', 'good'], estable: ['Estable', 'dim'], estancado: ['Estancado', 'warn'], dificultad: ['Con dificultad', 'warn'], molestia: ['Molestia', 'bad'], 'datos-insuficientes': ['Faltan datos', 'dim'],
-}
 export function ReportPage() {
   const { id } = useParams(), d = useData(), p = useProfile(), r = d.reports.find((x) => x.id === id)
   if (!r) return <Page title="Informe"><Panel><Empty>No se encontró este informe.</Empty></Panel></Page>
@@ -27,7 +24,7 @@ export function ReportPage() {
         <Panel title="Series por grupo muscular">{muscles.length ? <ul className="space-y-2">{muscles.map(([m, n]) => <li key={m}><p className="num flex justify-between"><span>{muscleLabel[m]}</span><span>{n}</span></p><Bar value={n} max={top} label={muscleLabel[m]} /></li>)}</ul> : <p className="text-dim">Sin series registradas.</p>}</Panel>
       </div>
       <Panel title="Ejercicio por ejercicio"><div className="overflow-x-auto"><table className="w-full min-w-xl text-left"><thead className="text-sm text-dim"><tr><th className="py-1 font-normal">Ejercicio</th><th className="font-normal">Primera sesión</th><th className="font-normal">Última sesión</th><th className="font-normal">Valoración</th></tr></thead><tbody>{r.analyses.map((a) => { const cell = (w: number | null, x: number[]) => (x.length ? `${w ? `${fmtWeight(w, p.unit)} × ` : ''}${x.join(', ')}` : '–'); return (
-        <tr key={a.exerciseId} className="border-t border-edge align-top"><td className="py-2 pr-3">{a.name}{a.comments.map((c, i) => <span key={i} className="block text-sm text-dim">«{c}»</span>)}</td><td className="num pr-3">{cell(a.firstWeightKg, a.firstReps)}</td><td className="num pr-3">{cell(a.lastWeightKg, a.lastReps)}</td><td style={{ color: `var(--color-${V[a.verdict][1]})` }}>{V[a.verdict][0]}</td></tr>) })}</tbody></table></div></Panel>
+        <tr key={a.exerciseId} className="border-t border-edge align-top"><td className="py-2 pr-3">{a.name}{a.comments.map((c, i) => <span key={i} className="block text-sm text-dim">«{c}»</span>)}</td><td className="num pr-3">{cell(a.firstWeightKg, a.firstReps)}</td><td className="num pr-3">{cell(a.lastWeightKg, a.lastReps)}</td><td style={{ color: `var(--color-${verdictLabel[a.verdict][1]})` }}>{verdictLabel[a.verdict][0]}</td></tr>) })}</tbody></table></div></Panel>
       <Panel title="Récords del ciclo"><RecordList list={r.records} /></Panel>
     </Page>
   )

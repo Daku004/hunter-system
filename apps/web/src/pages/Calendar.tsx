@@ -4,7 +4,7 @@ import type { Program, Scheduled } from '@hunter/core/domain/schemas'
 import { DAY_NAMES, DAY_SHORT } from '@hunter/core/domain/labels'
 import { changeWeekdays, moveSlot, skipSlot, startSession } from '@/storage/actions'
 import { attempt } from '@/ui/noticeQueue'
-import { cycleEnd, slotState, type SlotState } from '@hunter/core/training/schedule'
+import { agenda, cycleEnd, type SlotState } from '@hunter/core/training/schedule'
 import { addDays, fmtDay, fmtMonth, mondayOf, parse, toISO, weekday } from '@hunter/core/lib/dates'
 import { useData, useProfile } from '@/ui/data'
 import { Chips, Icon, Modal, Page, Panel } from '@/ui/kit'
@@ -16,12 +16,9 @@ const LOOK: Record<SlotState, { label: string; color: string; icon: string }> = 
 export function Calendar() {
   const d = useData(), p = useProfile(), nav = useNavigate()
   const [month, setMonth] = useState(d.today.slice(0, 7) + '-01'), [sel, setSel] = useState(d.today), [act, setAct] = useState<{ p: Program; s: Scheduled } | null>(null), [to, setTo] = useState(''), [days, setDays] = useState<number[] | null>(null)
-  const plans = d.programs.filter((x) => x.status === 'activo' || x.status === 'archivado')
   const shift = (n: number) => { const x = parse(month); setMonth(toISO(new Date(x.getFullYear(), x.getMonth() + n, 1, 12))) }
   const start = mondayOf(month), count = Math.ceil((weekday(month) + new Date(parse(month).getFullYear(), parse(month).getMonth() + 1, 0).getDate()) / 7) * 7
-  const at = (date: string) => plans.flatMap((pl) => pl.schedule.filter((s) => s.date === date).map((s) => ({ pl, s, st: slotState(s, d.sessions.filter((x) => x.programId === pl.id), d.today) }))).filter((x) => x.pl.status === 'activo' || x.st === 'completada' || x.st === 'parcial')
-  // Una sesión hecha otro día se muestra en la fecha en que se hizo.
-  const did = (date: string) => d.sessions.filter((s) => s.date === date && s.status !== 'activa' && !at(date).some((x) => x.s.id === s.scheduledId && x.pl.id === s.programId))
+  const day = (date: string) => agenda(d.programs, d.sessions, d.today, date), at = (date: string) => day(date).slots.map((x) => ({ pl: x.program, s: x.slot, st: x.state })), did = (date: string) => day(date).extra
   const evalDay = d.active && addDays(cycleEnd(d.active), 1)
   const special = (date: string) => date === evalDay || d.reports.some((r) => toISO(new Date(r.createdAt)) === date)
   const list = at(sel), extra = did(sel)

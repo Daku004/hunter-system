@@ -3,7 +3,7 @@ import { gearSchema, gymItemSchema, gymSchema, type Exercise, type Gear, type Gy
 import { clone, type Env } from '@hunter/core/env'
 import { gymFromIds, toItem } from '@hunter/core/arsenal/inventory'
 import { GEAR_MAP } from '@hunter/core/data/equipment'
-import type { Unit } from '@hunter/core/lib/units'
+import { fromUnit, readNumber, toUnit, writeNumber, type Unit } from '@hunter/core/lib/units'
 
 export function cleanName(name: string, gyms: Gym[], except?: string): string {
   const n = name.trim().slice(0, 60)
@@ -57,4 +57,16 @@ export function tempUntil(status: TempStatus['status'], env: Env): number {
   if (status === 'ocupada') return env.now + 45 * 60_000
   const end = new Date(env.now); end.setHours(23, 59, 59, 0)
   return end.getTime()
+}
+export const blankGear = (unit: Unit, env: Env): Gear => ({ id: env.id('eq-'), name: '', alias: '', category: 'maquinas', kind: 'Personalizado', muscles: [], patterns: [], resistance: 'placas', unit, minKg: null, maxKg: null, stepKg: null, custom: true })
+export interface LoadForm { min: string; max: string; step: string }
+export const measured = (r: Gear['resistance']) => r !== 'ninguna' && r !== 'banda'
+export const loadForm = (g: Pick<Gear, 'unit' | 'minKg' | 'maxKg' | 'stepKg'>): LoadForm => { const show = (k: number | null) => writeNumber(k == null ? null : Math.round(toUnit(k, g.unit) * 100) / 100); return { min: show(g.minKg), max: show(g.maxKg), step: show(g.stepKg) } }
+/** Lo escrito es lo que marca el equipo: al cambiar de unidad, el número se mantiene. */
+export function readLoad(f: LoadForm, unit: Unit, resistance: Gear['resistance']): Pick<Gear, 'minKg' | 'maxKg' | 'stepKg'> {
+  if (!measured(resistance)) return { minKg: null, maxKg: null, stepKg: null }
+  const [minKg, maxKg, stepKg] = [f.min, f.max, f.step].map((s) => { const v = readNumber(s); return v == null ? null : fromUnit(v, unit) })
+  if ([minKg, maxKg].some((v) => v != null && !(v >= 0 && v <= 1000)) || (stepKg != null && !(stepKg > 0 && stepKg <= 100))) throw new Error('Revisa los pesos: usa números positivos, con un incremento mayor que 0.')
+  if (minKg != null && maxKg != null && minKg > maxKg) throw new Error('El mínimo no puede superar al máximo.')
+  return { minKg, maxKg, stepKg }
 }

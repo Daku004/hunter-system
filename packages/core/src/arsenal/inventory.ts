@@ -1,6 +1,7 @@
 /** Consulta del inventario activo. Funciones puras: las usan generador, adaptación, sesión y PDF. */
 import type { Equipment, Exercise, Gear, Gym, GymItem, Program, Resistance, TempStatus } from '@hunter/core/domain/schemas'
-import { floorToStep, fromUnit, loadStepKg, type Unit } from '@hunter/core/lib/units'
+import { fmtWeight, floorToStep, fromUnit, loadStepKg, type Unit } from '@hunter/core/lib/units'
+import { resistanceLabel } from '@hunter/core/domain/labels'
 import { GEAR_MAP, needsOf, TAG_NEEDS } from '@hunter/core/data/equipment'
 import { clone, type Env } from '@hunter/core/env'
 
@@ -79,4 +80,11 @@ export const tagsFor = (needs: string[][]): Equipment[] => (Object.keys(TAG_NEED
 /** Ejercicios del plan que no se pueden hacer con este inventario. */
 export function planGaps(program: Program, map: Map<string, Exercise>, inv: Inventory): Exercise[] {
   return [...new Set(program.days.flatMap((d) => d.items.map((i) => i.exerciseId)))].flatMap((id) => { const e = map.get(id); return e && !canDo(e, inv) ? [e] : [] })
+}
+/** Carga de un equipo en una línea, en su unidad. */
+export function configText(i: Pick<GymItem, 'resistance' | 'unit' | 'minKg' | 'maxKg' | 'stepKg'>) {
+  if (i.resistance === 'ninguna') return 'Sin carga medible'
+  if (i.resistance === 'banda') return resistanceLabel.banda
+  const w = (k: number) => fmtWeight(k, i.unit), range = i.minKg != null && i.maxKg != null ? `de ${w(i.minKg)} a ${w(i.maxKg)}` : i.maxKg != null ? `hasta ${w(i.maxKg)}` : i.minKg != null ? `desde ${w(i.minKg)}` : ''
+  return [resistanceLabel[i.resistance], i.stepKg ? `saltos de ${w(i.stepKg)}` : '', range].filter(Boolean).join(' · ')
 }

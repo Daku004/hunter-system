@@ -1,4 +1,4 @@
-import type { Equipment, GearCategory, Goal, Joint, MovementTag, Muscle, Pattern, Phase, Resistance, TempStatus } from './schemas'
+import type { Analysis, Equipment, GearCategory, Goal, Joint, MovementTag, Muscle, Pattern, Phase, PlanChange, Resistance, TempStatus, LoadType, Program } from './schemas'
 
 export const muscleLabel: Record<Muscle, string> = {
   pecho: 'Pecho', espalda: 'Espalda', hombros: 'Hombros', biceps: 'Bíceps', triceps: 'Tríceps',
@@ -42,3 +42,13 @@ export const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'j
 export const weightSourceLabel = {
   'por-calibrar': 'Por calibrar', estimado: 'Estimado, por confirmar', historial: 'Según tu historial', manual: 'Ajustado por ti', sistema: 'Ajustado por el sistema',
 } as const
+/** Valoración de un ejercicio en el informe y su tono. */
+export const verdictLabel: Record<Analysis['verdict'], [string, 'good' | 'dim' | 'warn' | 'bad']> = {
+  'listo-para-subir': ['Listo para subir', 'good'], progresa: ['Progresa', 'good'], estable: ['Estable', 'dim'], estancado: ['Estancado', 'warn'], dificultad: ['Con dificultad', 'warn'], molestia: ['Molestia', 'bad'], 'datos-insuficientes': ['Faltan datos', 'dim'],
+}
+export const changeLabel: Record<PlanChange['type'], string> = { carga: 'Carga', series: 'Series', repeticiones: 'Repeticiones', ejercicio: 'Cambio de ejercicio', descarga: 'Recuperación', mantener: 'Se mantiene', estructura: 'Estructura' }
+export const slotLabel = { completada: 'Completada', parcial: 'Parcial', activa: 'En curso', omitida: 'Omitida', hoy: 'Hoy', pendiente: 'Pendiente', atrasada: 'Sin hacer' } as const
+export const programLabel: Record<Program['status'], string> = { activo: 'Activo', archivado: 'Terminado', rechazado: 'Rechazado', propuesto: 'Propuesto' }
+export const loadLabel: Record<LoadType, string> = { barra: 'Barra', mancuerna: 'Mancuernas', maquina: 'Máquina', polea: 'Polea', kettlebell: 'Kettlebell', banda: 'Banda', corporal: 'Peso corporal', asistida: 'Máquina asistida (el peso es ayuda)', cardio: 'Cardio' }
+/** Por qué un ejercicio no encaja con el perfil. */
+export const conflictLabel: Record<string, string> = { evitado: 'En tu lista de evitar', movimiento: 'Movimiento que evitas', limitacion: 'Carga una zona con molestia' }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { EQUIPMENT, JOINTS, LOAD_TYPES, MUSCLES, PATTERNS, type Exercise, type Joint, type Muscle } from '@hunter/core/domain/schemas'
-import { difficultyLabel, equipmentLabel, jointLabel, muscleLabel, patternLabel, tagLabel } from '@hunter/core/domain/labels'
+import { difficultyLabel, equipmentLabel, jointLabel, loadLabel, muscleLabel, patternLabel, tagLabel } from '@hunter/core/domain/labels'
 import { canDo, missingGear, needNames, tagsFor } from '@hunter/core/arsenal/inventory'
 import { needsOf } from '@hunter/core/data/equipment'
 import { GearSelect } from '@/ui/Gear'
@@ -9,7 +9,8 @@ import { alternatives, conflicts } from '@hunter/core/training/selection'
 import { deleteCustomExercise, saveCustomExercise } from '@/storage/actions'
 import { attempt } from '@/ui/noticeQueue'
 import { imageToDataUrl } from '@/lib/files'
-import { uid } from '@/lib/env'
+import { blankExercise, readLines } from '@hunter/core/rules/journal'
+import { env } from '@/lib/env'
 import { useData, useProfile } from '@/ui/data'
 import { Chips, Confirm, Empty, Field, Icon, Modal, Page, Panel } from '@/ui/kit'
 import { ExerciseImage } from '@/ui/ExerciseImage'
@@ -59,13 +60,11 @@ export function ExercisePage() {
   )
 }
 
-const loadLabel: Record<Exercise['loadType'], string> = { barra: 'Barra', mancuerna: 'Mancuernas', maquina: 'Máquina', polea: 'Polea', kettlebell: 'Kettlebell', banda: 'Banda', corporal: 'Peso corporal', asistida: 'Máquina asistida (el peso es ayuda)', cardio: 'Cardio' }
 function ExerciseForm({ old, onClose }: { old?: Exercise; onClose: () => void }) {
-  const [e, setE] = useState<Exercise>(old ?? { id: uid('x-'), name: '', primary: 'pecho', secondary: [], pattern: 'aislamiento', equipment: [], difficulty: 1, loadType: 'mancuerna', perHand: true, metric: 'reps', unilateral: false, description: '', steps: [], mistakes: [], stress: {}, tags: [], custom: true })
+  const [e, setE] = useState<Exercise>(() => old ?? blankExercise(env()))
   const [steps, setSteps] = useState(e.steps.join('\n')), [bad, setBad] = useState(e.mistakes.join('\n'))
   const set = (o: Partial<Exercise>) => setE((x) => ({ ...x, ...o }))
-  const split = (s: string) => s.split('\n').map((x) => x.trim().slice(0, 500)).filter(Boolean)
-  const save = async () => { if (await attempt(async () => { await saveCustomExercise({ ...e, name: e.name.trim(), steps: split(steps), mistakes: split(bad) }); return true }, 'Ejercicio guardado')) onClose() }
+  const save = async () => { if (await attempt(async () => { await saveCustomExercise({ ...e, name: e.name.trim(), steps: readLines(steps), mistakes: readLines(bad) }); return true }, 'Ejercicio guardado')) onClose() }
   return (
     <Modal open onClose={onClose} title={old ? 'Editar ejercicio' : 'Crear ejercicio'} wide><div className="space-y-4">
       <Field label="Nombre"><input className="field" maxLength={80} value={e.name} onChange={(x) => set({ name: x.target.value })} /></Field>

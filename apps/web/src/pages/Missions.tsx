@@ -4,8 +4,9 @@ import { attempt } from '@/ui/noticeQueue'
 import { activeMissions, type Mission } from '@hunter/core/rpg/missions'
 import { ACHIEVEMENTS, facts } from '@hunter/core/rpg/achievements'
 import { goalProgress } from '@hunter/core/rpg/rewards'
+import { readGoal } from '@hunter/core/rules/journal'
 import { nextRank } from '@hunter/core/rpg/levels'
-import { displayValue, fromUnit, needsWeight } from '@hunter/core/lib/units'
+import { displayValue, needsWeight } from '@hunter/core/lib/units'
 import { fmtShort, toISO } from '@hunter/core/lib/dates'
 import { useData, useProfile } from '@/ui/data'
 import { Bar, Chips, Empty, Field, Icon, Modal, Page, Panel, RankBadge } from '@/ui/kit'
@@ -47,8 +48,7 @@ function GoalForm({ onClose }: { onClose: () => void }) {
   const v = Number(n.replace(',', '.')), list = d.exercises.filter(needsWeight).sort((a, b) => a.name.localeCompare(b.name))
   const ok = type === 'libre' ? t.trim() : v > 0 && (type === 'sesiones' ? Number.isInteger(v) && v <= 1000 : ex && v <= 1000)
   const save = async () => {
-    const title = type === 'libre' ? t.trim() : type === 'sesiones' ? `Completar ${v} entrenamientos desde hoy` : `${d.map.get(ex)!.name}: ${n} ${p.unit}`
-    await attempt(() => saveGoal({ title, type, ...(type === 'peso' ? { exerciseId: ex, target: fromUnit(v, p.unit) } : type === 'sesiones' ? { target: v } : {}) }), 'Objetivo guardado'); onClose()
+    if (await attempt(async () => { await saveGoal(readGoal(type, type === 'libre' ? t : n, p.unit, d.map.get(ex))); return true }, 'Objetivo guardado')) onClose()
   }
   return (
     <Modal open onClose={onClose} title="Nuevo objetivo"><div className="space-y-4">

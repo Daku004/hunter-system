@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { MUSCLES, type Exercise, type Muscle } from '@hunter/core/domain/schemas'
-import { equipmentLabel, muscleLabel } from '@hunter/core/domain/labels'
+import { conflictLabel, equipmentLabel, muscleLabel } from '@hunter/core/domain/labels'
 import { missingGear, needNames, type Inventory } from '@hunter/core/arsenal/inventory'
 import { needsOf } from '@hunter/core/data/equipment'
 import { conflicts } from '@hunter/core/training/selection'
@@ -11,7 +11,6 @@ const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 export const searchExercises = (list: Exercise[], q: string, muscle: Muscle | '') =>
   list.filter((e) => (!muscle || e.primary === muscle || (q && e.secondary.includes(muscle))) && plain(`${e.name} ${muscleLabel[e.primary]} ${e.equipment.map((x) => equipmentLabel[x]).join(' ')}`).includes(plain(q.trim())))
 
-const why: Record<string, string> = { evitado: 'En tu lista de evitar', movimiento: 'Movimiento que evitas', limitacion: 'Carga una zona con molestia' }
 export function ExercisePicker({ onPick, suggested = [], exclude = [], anyEquipment, inv: given }: { onPick: (e: Exercise) => void; suggested?: Exercise[]; exclude?: string[]; anyEquipment?: boolean; inv?: Inventory }) {
   const { exercises, profile, inv: base, gearMap } = useData(), inv = given ?? base
   const [q, setQ] = useState(''), [m, setM] = useState<Muscle | ''>(''), [all, setAll] = useState(false)
@@ -20,7 +19,7 @@ export function ExercisePicker({ onPick, suggested = [], exclude = [], anyEquipm
     const c = profile && !anyEquipment ? conflicts(e, profile, inv) : []
     return (
       <li key={e.id}><button className="flex w-full items-center gap-3 border border-transparent p-1.5 text-left hover:border-edge hover:bg-raise" onClick={() => onPick(e)}>
-        <ExerciseImage ex={e} mode="thumb" className="size-14 shrink-0" /><span><span className="block font-medium">{e.name}</span><span className="block text-sm text-dim">{muscleLabel[e.primary]}{` · ${needNames(needsOf(e), gearMap).join(', ') || 'Peso corporal'}`}</span>{c.map((x) => <span key={x} className="block text-sm text-warn">{x === 'equipo' ? `Falta: ${missingGear(e, inv, gearMap).join(', ')}` : why[x]}</span>)}</span>
+        <ExerciseImage ex={e} mode="thumb" className="size-14 shrink-0" /><span><span className="block font-medium">{e.name}</span><span className="block text-sm text-dim">{muscleLabel[e.primary]}{` · ${needNames(needsOf(e), gearMap).join(', ') || 'Peso corporal'}`}</span>{c.map((x) => <span key={x} className="block text-sm text-warn">{x === 'equipo' ? `Falta: ${missingGear(e, inv, gearMap).join(', ')}` : conflictLabel[x]}</span>)}</span>
       </button></li>)
   }
   const safe = anyEquipment || all ? list : list.filter((e) => !profile || !conflicts(e, profile, inv).length)

@@ -5,7 +5,6 @@ import { clone } from '@hunter/core/env'
 import { inventoryOf } from '@hunter/core/arsenal/inventory'
 import { comparable, performances } from '@hunter/core/adaptation/performance'
 import { fmtWeight, fromUnit } from '@hunter/core/lib/units'
-import { computeRewards, type Notice } from '@hunter/core/rpg/rewards'
 import { dailyMissions } from '@hunter/core/rpg/missions'
 import * as Gyms from '@hunter/core/rules/gyms'
 import { makeProfile, missionCheck } from '@hunter/core/rules/journal'
@@ -14,20 +13,15 @@ import * as Live from '@hunter/core/rules/session'
 import { TABLES, makeBackup, parseBackup, type Backup } from '@hunter/core/transfer/backup'
 import { merge } from '@hunter/core/transfer/merge'
 import { asBackup, readPackage, writePackage, type Kind } from '@hunter/core/transfer/package'
-import { reborn, type SyncState } from '@hunter/core/transfer/sync'
-import { apply, dataOf, exercisesOf, find, inventory, settingsOf, snapshot, syncOf, world, type Changes, type Ctx, type Rec } from './state'
+import { newState, reborn, type SyncState } from '@hunter/core/transfer/sync'
+import { apply, dataOf, exercisesOf, find, inventory, settingsOf, snapshot, syncOf, world, type Changes, type Ctx } from './state'
+import { arsenalActions } from './arsenal'
+import { journeyActions } from './journey'
+import { planningActions } from './planning'
+import { rewarded, type Outcome } from './shared'
 import { tipFor } from './views'
 
-export interface Outcome { changes?: Changes; result?: unknown; notices?: string[] }
-
-const noticeText = (n: Notice) => (n.kind === 'xp' ? `${n.title}: +${n.amount} XP` : n.kind === 'logro' ? `Logro: ${n.title}` : n.kind === 'nivel' ? `Has subido al nivel ${n.level}` : `Nuevo rango: ${n.rank}`)
-/** Añade a los cambios las recompensas que provocan. */
-function rewarded(c: Ctx, changes: Changes, result?: unknown): Outcome {
-  const r = computeRewards(snapshot(apply(c.db, changes)), c.env)
-  const put = { ...changes.put } as Record<string, Rec[]>
-  for (const [t, list] of [['xp', r.events], ['achievements', r.achievements], ['goals', r.goals]] as [string, Rec[]][]) if (list.length) put[t] = [...(put[t] ?? []).filter((x) => !list.some((y) => y.id === x.id)), ...list]
-  return { changes: { ...changes, put: put as Changes['put'] }, result, notices: r.notices.map(noticeText) }
-}
+export type { Outcome }
 
 // ── Sesión en curso
 const live = (c: Ctx, id: string) => { const s = find(c.db.sessions, id, 'Esa sesión ya no existe.'); if (s.status !== 'activa') throw new Error('Esa sesión ya está terminada.'); return s }
@@ -51,6 +45,7 @@ const withGym = (d: Ctx['db'] | Backup['data'], own: Settings[]): Settings[] => 
 }
 
 export const actions = {
+  ...planningActions, ...journeyActions, ...arsenalActions,
   // ── Alta y plan
   setup: (c: Ctx, i: { profile: Omit<Profile, 'id' | 'createdAt' | 'updatedAt'>; gymName: string; gear: string[] }): Outcome => {
     if (c.db.profile[0]) throw new Error('Ya hay un perfil en este teléfono.')
@@ -127,7 +122,7 @@ export const actions = {
     return rewarded(c, { put: { sessions: [r.session], ...(r.program ? { programs: [r.program] } : {}) }, remove: { tempStatus: c.db.tempStatus.filter((t) => t.status === 'ocupada' || t.until < c.env.now).map((t) => t.id) } })
   },
   discard: (c: Ctx, i: { sessionId: string }): Outcome => ({ changes: { remove: { sessions: [live(c, i.sessionId).id] } } }),
-  settings: (c: Ctx, i: { restSound?: boolean; restVibrate?: boolean; reduceMotion?: boolean }): Outcome => ({ changes: { put: { settings: [{ ...settingsOf(c.db), ...i }] } } }),
+  settings: (c: Ctx, i: { restSound?: boolean; restVibrate?: boolean; reduceMotion?: boolean; reminders?: boolean; reminderTime?: string }): Outcome => ({ changes: { put: { settings: [{ ...settingsOf(c.db), ...i }] } } }),
 
   // ── Transferencia
   renameDevice: (c: Ctx, i: { name: string }): Outcome => ({ changes: { put: { sync: [{ ...syncOf(c), name: i.name.trim().slice(0, 40) || c.os.device }] } } }),
@@ -174,6 +169,8 @@ export const actions = {
     c.opened = {}
     return { changes: { ...next, put: { ...next.put, ...(c.db.profile.length ? safety(c) : {}) } }, result: { lines: ['Tus datos se han sustituido por los del respaldo'] } }
   },
+  /** Borra todo lo de este teléfono, con una identidad nueva. Queda una copia para poder deshacerlo. */
+  wipe: (c: Ctx): Outcome => { c.opened = {}; return { changes: { clear: [...TABLES, 'tempStatus', 'peers', 'conflicts'], put: { ...safety(c), sync: [{ ...newState(c.env, c.os.name), id: 'me', name: syncOf(c).name }] } } } },
   /** `copy` es el registro de `safety` que guarda la plataforma. */
   undo: (c: Ctx, i: { copy: { at: number; data: Backup['data']; sync: SyncState } | null }): Outcome => {
     if (!i.copy) throw new Error('No hay una copia anterior que recuperar.')
