@@ -15,7 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -35,18 +38,30 @@ import kotlinx.serialization.json.put
 /** En el orden del motor: edge, far, body, primary, secondary, gear, pad, floor. */
 private val inks = listOf(0xFF0D1426, 0xFF33426A, 0xFF8FA3CF, 0xFF38B6FF, 0xFF8F6BFF, 0xFFE8EEFF, 0xFF46557F, 0xFF2A3760).map(::Color)
 
+/** Foto guardada como texto. */
+@Composable fun Photo(data: String, modifier: Modifier = Modifier) {
+    val image by produceState<ImageBitmap?>(null, data) { value = withContext(Dispatchers.Default) { runCatching { Base64.decode(data.substringAfter(','), Base64.DEFAULT).let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }.getOrNull() } }
+    Box(modifier, Alignment.Center) { image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Fit) } }
+}
+/** Un equipo: tu foto, un dibujo propio o alguien usándolo. */
+@Composable fun GearImage(name: String, photo: String?, art: Art, modifier: Modifier = Modifier) {
+    val box = modifier.background(Ink.panel)
+    when {
+        photo != null -> Photo(photo, box.semantics { contentDescription = "Foto de $name" })
+        art.path.isNotEmpty() -> { val path = remember(art.path) { PathParser().parsePathString(art.path).toPath() }
+            Canvas(box) { val k = min(size.width / 160f, size.height / 100f); withTransform({ translate((size.width - 160 * k) / 2, (size.height - 100 * k) / 2); scale(k, k, Offset.Zero) }) { drawPath(path, Ink.arc, style = Stroke(3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) } } }
+        art.exerciseId.isNotEmpty() -> Figure(art.exerciseId, name, modifier, thumb = true)
+        else -> Box(box.border(1.dp, Ink.edge), Alignment.Center) { Icon("dumb", 28.dp, Ink.dim) }
+    }
+}
+
 /** Ilustración propia: en miniatura, en movimiento o, si se piden menos animaciones, con las dos posturas. */
 @Composable fun Figure(exerciseId: String, name: String, modifier: Modifier = Modifier, thumb: Boolean = false) {
     val input = remember(exerciseId, thumb) { buildJsonObject { put("exerciseId", exerciseId); put("thumb", thumb) } }
     val figure = load<FigureView>("figure", input, exerciseId)?.value
     val box = modifier.background(Ink.panel).semantics { contentDescription = "Ilustración de $name" }
     val photo = figure?.photo
-    if (photo != null) {
-        val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, photo) {
-            value = withContext(Dispatchers.Default) { runCatching { Base64.decode(photo.substringAfter(','), Base64.DEFAULT).let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }.getOrNull() }
-        }
-        return Box(box, Alignment.Center) { image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Fit) } }
-    }
+    if (photo != null) return Photo(photo, box)
     val frames = figure?.frames.orEmpty()
     if (figure != null && frames.isEmpty()) return Box(box.border(1.dp, Ink.edge), Alignment.Center) { if (!thumb) Text("Sin imagen", color = Ink.dim, style = MaterialTheme.typography.bodySmall) }
     val context = LocalContext.current

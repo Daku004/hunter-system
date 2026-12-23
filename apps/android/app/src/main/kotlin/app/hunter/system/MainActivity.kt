@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
 import app.hunter.system.ui.*
 
 class MainActivity : ComponentActivity() {
@@ -39,7 +40,7 @@ class Nav(private val stack: MutableState<String>) {
     fun back() { stack.value = if (all.size > 1) all.dropLast(1).joinToString(" ") else "home" }
     fun replace(route: String) { stack.value = (all.dropLast(1) + route).joinToString(" ") }
 }
-private val tabs = listOf(Triple("home", "Hoy", "home"), Triple("plan", "Plan", "plan"), Triple("more", "Más", "more"))
+private val tabs = listOf(Triple("home", "Hoy", "home"), Triple("plan", "Plan", "plan"), Triple("progress", "Progreso", "chart"), Triple("more", "Más", "more"))
 
 @Composable private fun Root() {
     val model = LocalModel.current
@@ -64,12 +65,30 @@ private val tabs = listOf(Triple("home", "Hoy", "home"), Triple("plan", "Plan", 
         // La sesión llega hasta el borde y deja su propio margen.
         Box(Modifier.weight(1f).then(if (tab || here.startsWith("session")) Modifier else Modifier.navigationBarsPadding())) {
             keep.SaveableStateProvider(here) {
+                val id = here.substringAfter(':', "")
                 when (here.substringBefore(':')) {
+                    "calendar" -> CalendarScreen(nav)
+                    "report" -> ReportScreen(id, nav)
+                    "progress" -> ProgressScreen(nav)
+                    "evolution" -> EvolutionScreen(id, nav)
+                    "history" -> HistoryScreen(nav)
+                    "record" -> RecordScreen(id, nav)
+                    "program" -> ProgramScreen(id, nav)
+                    "missions" -> MissionsScreen(nav)
+                    "notes" -> NotesScreen(nav)
+                    "arsenal" -> ArsenalScreen(nav)
+                    "gears" -> GearCatalogScreen(nav)
+                    "gear" -> GearScreen(id, "", nav)
+                    "own" -> GearScreen("", id, nav)
+                    "exercises" -> ExercisesScreen(nav)
+                    "exercise" -> ExerciseScreen(id, nav)
+                    "exform" -> ExerciseFormScreen(id, nav)
+                    "profile" -> ProfileScreen(nav)
                     "plan" -> PlanScreen(nav)
                     "more" -> MoreScreen(nav)
                     "proposal" -> ProposalScreen(nav)
-                    "session" -> WorkoutScreen(here.substringAfter(':'), nav)
-                    "summary" -> SummaryScreen(here.substringAfter(':'), nav)
+                    "session" -> WorkoutScreen(id, nav)
+                    "summary" -> SummaryScreen(id, nav)
                     "transfer" -> TransferScreen(nav)
                     "settings" -> SettingsScreen(nav)
                     "check" -> CheckScreen(nav)
@@ -77,8 +96,10 @@ private val tabs = listOf(Triple("home", "Hoy", "home"), Triple("plan", "Plan", 
                 }
             }
         }
+        // Con letra muy grande las etiquetas no caben enteras: crecen solo hasta 1,2.
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         if (tab) NavigationBar(containerColor = Ink.panel) {
-            tabs.forEach { (route, label, icon) -> NavigationBarItem(here == route, { nav.reset(route) }, { Icon(icon) }, label = { Text(label) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Ink.arc, selectedTextColor = Ink.text, indicatorColor = Ink.picked, unselectedIconColor = Ink.dim, unselectedTextColor = Ink.dim)) }
+            tabs.forEach { (route, label, icon) -> NavigationBarItem(here == route, { nav.reset(route) }, { Icon(icon) }, label = { Text(label, fontSize = (12 * minOf(scale, 1.2f) / scale).sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Ink.arc, selectedTextColor = Ink.text, indicatorColor = Ink.picked, unselectedIconColor = Ink.dim, unselectedTextColor = Ink.dim)) }
         }
     }
 }

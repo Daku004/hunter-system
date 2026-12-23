@@ -76,7 +76,7 @@ HUNTER SYSTEM organiza y registra ejercicio. No diagnostica ni garantiza que una
 
 - [Arquitectura](docs/ARQUITECTURA.md)
 - [Transferencia entre equipos y archivo .hunter](docs/TRANSFERENCIA.md)
-- [Aplicación Android, para entrenar](docs/ANDROID.md)
+- [Aplicación Android](docs/ANDROID.md)
 - [Propuesta y fases del ecosistema con Android](docs/PROPUESTA-ECOSISTEMA.md)
 - [Reglas de adaptación mensual](docs/ADAPTACION.md)
 - [Hoja de ilustraciones](docs/ilustraciones.html): figuras propias, dibujadas por código. No se usan imágenes ni personajes de terceros.

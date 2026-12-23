@@ -39,7 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hunter.system.Nav
 import app.hunter.system.app
-import java.text.Normalizer
 import kotlin.math.round
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
@@ -224,8 +223,7 @@ import kotlinx.serialization.json.*
 @Composable fun Catalog(exclude: List<String>, available: Boolean = true, onPick: (ExerciseCard) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }; var picked by remember { mutableStateOf(false) }
     val all = load<List<ExerciseCard>>("catalog", remember(available, exclude) { buildJsonObject { put("available", available); putJsonArray("exclude") { exclude.forEach(::add) } } })?.value ?: return
-    fun plain(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}"), "").lowercase()
-    val words = plain(query).split(' ').filter { it.isNotEmpty() }; val found = remember(query, all) { all.filter { x -> val t = plain("${x.name} ${x.sub}"); words.all { it in t } } }
+    val found = remember(query, all) { all.filter { matches(query, "${it.name} ${it.sub}") } }
     Input("Buscar por nombre, músculo o equipo", query, { query = it })
     LazyColumn(Modifier.fillMaxWidth().heightIn(min = 200.dp)) {
         if (found.isEmpty()) item { Dim("Ningún ejercicio coincide.") }

@@ -1,12 +1,12 @@
 # Aplicación Android
 
-Nativa, en Kotlin y Jetpack Compose. Los cálculos son los de `packages/core`, ejecutados en QuickJS. Estado: sirve para entrenar (fase 4). Historial, progreso, Arsenal, edición del plan y evaluación mensual siguen solo en la web hasta la fase 5.
+Nativa, en Kotlin y Jetpack Compose. Los cálculos son los de `packages/core`, ejecutados en QuickJS. Estado: funciona sin la web (fase 5): alta, plan y su edición, calendario, sesiones, evaluación mensual, progreso, misiones, Arsenal y ejercicios propios. Solo el PDF del plan sigue siendo de la web.
 
 | Módulo | Contenido |
 |---|---|
 | `core-bridge` | `Engine` ejecuta el motor; `SelfCheck` lo compara con la web; clases Kotlin generadas |
 | `data` | `Hunter` une motor y datos; `Store`, única puerta a Room; `Package` comprime los archivos `.hunter` |
-| `app` | Pantallas (`ui/`), temporizador (`Rest`) y navegación |
+| `app` | Pantallas (`ui/`), temporizador (`Rest`), recordatorios (`Reminder`) y navegación |
 
 ## Compilar
 
@@ -28,7 +28,7 @@ Pruebas, con un teléfono o emulador conectado:
 
 - Gradle ejecuta `packages/core/scripts/android.mjs`: empaqueta el motor y genera `Model.kt` desde los esquemas zod. Un cambio de reglas o de datos llega solo; nada generado se guarda en git.
 - La puerta es `packages/core/src/bridge.ts`, con tres operaciones. `load` entrega los datos guardados, `view` devuelve lo que muestra una pantalla y `act` aplica una acción y dice qué guardar.
-- Los textos y valores de cada pantalla salen de `packages/core/src/host/views.ts`; las acciones, de `host/actions.ts`. **No hay reglas ni formatos en Kotlin.** `ui/Views.kt` solo describe la forma de esas respuestas.
+- Los textos, valores y acciones de cada pantalla salen de `packages/core/src/host/`: `views.ts` y `actions.ts` para entrenar y transferir, `planning.ts` para el plan y la evaluación, `journey.ts` para progreso y misiones, `arsenal.ts` para equipo y ejercicios. Las comprobaciones de los formularios están en `src/rules/` y la web usa las mismas. **No hay reglas ni formatos en Kotlin.** `ui/Views.kt` solo describe la forma de esas respuestas.
 - El motor tiene los datos en memoria y nunca los guarda. Si Room no puede escribir, `Hunter` descarta esa copia y la vuelve a leer.
 - Usa un hilo propio con pila de 8 MB, fuera del hilo principal. Los avisos previstos llegan como `EngineException`, listos para mostrar.
 
@@ -44,9 +44,13 @@ Se guarda la hora de fin y `AlarmManager.setAlarmClock` despierta la aplicación
 
 Dentro de la aplicación, el sonido lo pone ella. Fuera, la notificación, porque Android 17 silencia a las aplicaciones en segundo plano. Sin permiso de notificaciones, fuera de la aplicación solo vibra.
 
+## Recordatorios
+
+El motor dice qué días tienen sesión pendiente (`reminders`) y `Reminder` programa solo el siguiente con `AlarmManager`. Lo recalcula con cada dato guardado, al reiniciar el teléfono y al cambiar la hora. **Sustituye a WorkManager**, que añadiría permisos de red a la aplicación. Llega a su hora; si en Android 12 se niega el permiso de alarma exacta, puede retrasarse hasta una hora.
+
 ## Privacidad
 
-Sin permiso de Internet y con la copia en la nube desactivada. Permisos: alarma exacta, notificaciones y vibración, solo para el descanso. Desinstalar borra los datos.
+Sin permiso de Internet y con la copia en la nube desactivada. Permisos: alarma exacta, notificaciones y vibración para el descanso y los recordatorios, y aviso de reinicio para volver a programarlos. Las fotos se eligen con el selector de Android, sin permiso. Desinstalar borra los datos, así que Hoy recuerda guardar un respaldo cuando hay tres sesiones sin copiar y la última copia tiene más de un mes o no existe.
 
 ## Mediciones
 
@@ -61,8 +65,8 @@ Versión de desarrollo. Emulador de Android 17 en un Ryzen 5 7600X y teléfono S
 
 ## Comprobado y pendiente
 
-En el emulador, en modo avión: alta, sesión completa con sustitución, cierre de la aplicación a mitad, descanso con pantalla apagada, envío a la web y vuelta con lo nuevo.
+En el emulador, en modo avión: alta, sesión completa con sustitución, cierre de la aplicación a mitad, descanso con pantalla apagada, envío a la web y vuelta con lo nuevo. Con la interfaz, adelantando la fecha: un ciclo entero, evaluación, propuesta y segundo ciclo, y su paso a la web.
 
-En el teléfono Samsung: coinciden los 169 casos, y el descanso cuenta bien y vibra al terminar.
+En el teléfono Samsung: coinciden los 169 casos, el descanso cuenta, vibra y suena con la pantalla apagada, y el archivo de una sesión completa se importa bien en la web.
 
-Falta en un teléfono real: el sonido del descanso y pasar una sesión completa a la web. También falta probar en Android 8, el mínimo admitido.
+Falta en un teléfono real lo nuevo de la fase 5, en especial los recordatorios. También falta probar en Android 8, el mínimo admitido.

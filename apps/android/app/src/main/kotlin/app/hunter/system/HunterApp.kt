@@ -2,8 +2,14 @@ package app.hunter.system
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.util.Base64
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,6 +27,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -33,6 +41,9 @@ import kotlinx.serialization.json.putJsonObject
 class HunterApp : Application() {
     val hunter by lazy { Hunter(Engine(assets, Build.MODEL, packageManager.getPackageInfo(packageName, 0).versionName ?: "0"), Store(HunterDatabase.open(this))) }
     val rest by lazy { Rest(this) }
+    val reminder by lazy { Reminder(this) }
+    /** Con cada dato guardado se vuelve a calcular el próximo recordatorio. */
+    val reminding by lazy { scope.launch { hunter.revision.collectLatest { delay(300); reminder.sync() } } }
     /** Dura tanto como el proceso: un toque se guarda aunque se salga de la pantalla justo después. */
     val scope = MainScope()
     /** La aplicación está a la vista: el fin del descanso no necesita notificación. */
@@ -51,9 +62,12 @@ class HunterModel(application: Application) : AndroidViewModel(application) {
     private val app = application as HunterApp
     val hunter get() = app.hunter
     val rest get() = app.rest
+    init { app.reminding }
     val messages = Channel<String>(Channel.BUFFERED)
     /** Avisos de la última sesión terminada: se enseñan en su resumen, no durante el entrenamiento. */
     var earned by mutableStateOf(emptyList<String>())
+    /** Informe recién hecho al que pertenecen esos avisos. */
+    var earnedBy = ""
     /** Cambia al volver a la aplicación: puede haber pasado la medianoche. */
     var resumed by mutableIntStateOf(0)
 
@@ -79,6 +93,19 @@ class HunterModel(application: Application) : AndroidViewModel(application) {
     private val folder get() = File(app.cacheDir, "transferencia")
     /** Archivo ya creado, pendiente de guardar o compartir. */
     fun file(name: String) = File(folder, name)
+
+    /** Reduce la foto elegida y la entrega como texto. */
+    fun photo(from: Uri, then: (String) -> Unit) = attempt {
+        val data = withContext(Dispatchers.IO) { try {
+            val read = { app.contentResolver.openInputStream(from)!! }; val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }; read().use { BitmapFactory.decodeStream(it, null, size) }
+            val big = maxOf(size.outWidth, size.outHeight); val full = read().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = (big / 1280).coerceAtLeast(1) }) }!!
+            val turn = read().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.let { when (it) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f } }; val k = minOf(1f, 640f / maxOf(full.width, full.height))
+            val small = Bitmap.createBitmap(full, 0, 0, full.width, full.height, Matrix().apply { postScale(k, k); postRotate(turn) }, true)
+            val white = Bitmap.createBitmap(small.width, small.height, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { drawColor(-1); drawBitmap(small, 0f, 0f, null) } }
+            "data:image/jpeg;base64," + Base64.encodeToString(java.io.ByteArrayOutputStream().also { white.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Exception) { Log.e("Hunter", "Leer foto", e); null } }
+        if (data == null) say("No se pudo leer la imagen.") else then(data)
+    }
 
     fun export(kind: String, peerId: String? = null, then: (String) -> Unit) {
         if (sending) return

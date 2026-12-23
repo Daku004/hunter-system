@@ -104,6 +104,26 @@ class CycleTest {
         assertNull(a.store.find(Store.SAFETY, "ultima"))
     }
 
+    @Test fun un_ciclo_entero_se_evalua_y_empieza_otro_sin_la_web() = runBlocking {
+        val p = phone("a.db"); p.signUp()
+        val plan = p.view("plan").jsonObject.text("id")
+        val dates = p.store.all().getValue("programs").jsonArray.map { it.jsonObject }.first { it.text("id") == plan }.getValue("schedule").jsonArray.map { it.jsonObject.text("date") }.sorted()
+        dates.forEach { p.at = day(it); p.train() }
+        assertEquals("finished", p.view("home").jsonObject.getValue("next").jsonObject.text("kind"))
+        val report = p.act("evaluate") { put("programId", plan) }.result.text("reportId")
+        p.restart()
+        assertTrue(p.view("report") { put("reportId", report) }.jsonObject.getValue("analyses").jsonArray.isNotEmpty())
+        val next = p.view("proposal").jsonObject
+        p.act("approve") { put("programId", next.getValue("id")); put("startDate", next.getValue("start")) }
+        assertNotEquals(plan, p.view("plan").jsonObject.text("id"))
+        assertEquals(dates.size, p.sessions().size)
+        // Lo que viaja a la web incluye el informe y los dos planes.
+        val b = phone("b.db"); b.at = p.at
+        b.hunter.openFile(p.hunter.export(buildJsonObject { put("kind", "transferencia") }).second); b.act("merge") { putJsonObject("answers") {} }
+        for (t in listOf("programs", "sessions", "reports")) assertEquals(t, p.store.all().getValue(t).jsonArray.toSet().map(::plain).toSet(), b.store.all().getValue(t).jsonArray.map(::plain).toSet())
+        generatedClassesKeepEverything(p)
+    }
+
     @Test fun un_archivo_danado_no_cambia_nada() = runBlocking {
         val p = phone("a.db"); p.signUp()
         val bytes = p.hunter.export(buildJsonObject { put("kind", "respaldo") }).second

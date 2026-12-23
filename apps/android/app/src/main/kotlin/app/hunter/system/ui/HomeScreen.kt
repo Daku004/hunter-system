@@ -30,24 +30,27 @@ import kotlinx.serialization.json.put
         val n = h.next
         when {
             n?.kind == "finished" -> Panel(n.title, hot = true) {
-                Dim("La evaluación mensual todavía se hace en la web. Pasa allí tus datos, evalúa el ciclo y trae de vuelta el plan nuevo.")
-                Action("Pasar datos", { nav.open("transfer") }, Modifier.fillMaxWidth(), Kind.Main)
+                Dim(n.info)
+                if (n.reportId != null) Action("Ver informe", { nav.open("report:${n.reportId}") }, Modifier.fillMaxWidth(), if (h.proposal == null) Kind.Main else Kind.Normal)
+                Evaluate(n.programId, n.action, nav, if (n.reportId == null) Kind.Main else Kind.Ghost)
             }
             n != null -> Next(n, nav)
             !h.active && h.proposal == null -> Panel("Sin plan activo") { Dim("Genera un plan a partir de tu perfil para empezar."); Action("Generar un plan", { model.act("propose") { nav.open("proposal") } }, Modifier.fillMaxWidth(), Kind.Main) }
         }
-        Panel("Misiones de hoy") { h.missions.forEach { key(it.id) { MissionRow(it) } } }
-        Panel("Tu progreso") { h.stats.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { pair.forEach { (label, value) -> Column(Modifier.weight(1f)) { Text(value, style = MaterialTheme.typography.headlineSmall); Dim(label, small = true) } } } } }
+        h.backup?.let { Note(Notice("info", "$it Guarda uno de vez en cuando: si pierdes el teléfono, es la única copia.")) { Action("Guardar respaldo", { nav.open("transfer") }, tall = false) } }
+        Panel("Misiones de hoy") { h.missions.forEach { key(it.id) { MissionRow(it) } }; Action("Todas las misiones y el rango", { nav.open("missions") }, Modifier.fillMaxWidth(), Kind.Ghost, tall = false) }
+        h.goal?.let { g -> Panel("Metas del mes") { Text(g.text); Meter(g.done, g.total, "Sesiones del ciclo", Ink.arcane); Dim("${g.done} de ${g.total} sesiones del ciclo", small = true); Bullets(g.targets) } }
+        Panel("Tu progreso") { Stats(h.stats) }
     }
 }
 
-@Composable private fun MissionRow(m: Mission) {
+@Composable fun MissionRow(m: Mission, count: Boolean = false) {
     val model = LocalModel.current; var busy by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.width(24.dp)) { if (m.done) Icon("check", color = Ink.good) else Icon("clock", color = Ink.dim) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(m.title, Modifier.weight(1f), fontWeight = FontWeight.Medium); Dim("${m.xp} XP", small = true) }
-            Dim(m.detail, small = true)
+            Dim(m.detail, small = true); if (count && m.need > 1) { Meter(m.now, m.need, m.title, if (m.done) Ink.good else Ink.arc); Dim("${m.now.coerceAtMost(m.need)} de ${m.need}", small = true) }
             m.track?.let { t ->
                 Column(Modifier.clearAndSetSemantics { contentDescription = "${m.title}: ${t.text}" }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { t.days.forEach { d -> Box(Modifier.size(26.dp).border(1.dp, if (d.done) Ink.good else Ink.edge), Alignment.Center) { Text(d.letter, color = if (d.done) Ink.good else Ink.dim, style = MaterialTheme.typography.bodySmall) } } }
@@ -72,10 +75,11 @@ import kotlinx.serialization.json.put
     }
 }
 
-@Composable private fun Fit(n: Notice, nav: Nav) { val model = LocalModel.current; Note(n) { if (n.tone == "warn") Action("Generar plan para este gimnasio", { model.act("propose") { nav.open("proposal") } }, tall = false) } }
+@Composable fun Fit(n: Notice, nav: Nav) { val model = LocalModel.current; Note(n) { if (n.tone == "warn") Action("Generar plan para este gimnasio", { model.act("propose") { nav.open("proposal") } }, tall = false) } }
 
-@Composable private fun Items(items: List<PlanItem>) = items.forEachIndexed { i, x ->
-    var open by rememberSaveable(x.exerciseId) { mutableStateOf(false) }
+/** Ejercicios de un día. Con `onEdit` se pueden cambiar. */
+@Composable fun Items(items: List<PlanItem>, onEdit: ((PlanItem) -> Unit)? = null) = items.forEachIndexed { i, x ->
+    var open by rememberSaveable(x.id) { mutableStateOf(false) }
     if (i > 0) HorizontalDivider()
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Figure(x.exerciseId, x.name, Modifier.size(60.dp), thumb = true)
@@ -83,7 +87,7 @@ import kotlinx.serialization.json.put
             Text(x.name, fontWeight = FontWeight.Medium); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(x.dose); Text(x.load, color = if (x.open) Ink.warn else Ink.arc) }
             Dim(x.detail, small = true); if (x.missing.isNotEmpty()) Text(x.missing, color = Ink.warn, style = MaterialTheme.typography.bodySmall)
         }
-        Action("Ver", { open = true }, kind = Kind.Ghost, tall = false, description = "Ver técnica de ${x.name}")
+        if (onEdit != null) Action("", { onEdit(x) }, kind = Kind.Ghost, icon = "edit", tall = false, description = "Editar ${x.name}") else Action("Ver", { open = true }, kind = Kind.Ghost, tall = false, description = "Ver técnica de ${x.name}")
     }
     if (open) Technique(x.exerciseId) { open = false }
 }
@@ -98,39 +102,10 @@ import kotlinx.serialization.json.put
     }
 }
 
-@Composable fun PlanScreen(nav: Nav) {
-    val out = load<PlanView>("plan") ?: return
-    val p = out.value ?: return Page("Plan") { Panel { Dim("No tienes ningún plan activo."); Action("Ir a Hoy", { nav.reset() }) } }
-    Page(p.name, p.sub) {
-        Meter(p.done, p.total, "Sesiones del ciclo", Ink.arcane); Dim("${p.done} de ${p.total} sesiones del ciclo", small = true)
-        if (p.detail.isNotEmpty()) Dim(p.detail); p.fit?.let { Fit(it, nav) }
-        Panel("Esta semana") { p.schedule.forEach { s -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Column(Modifier.weight(1f)) { Text(s.name, fontWeight = FontWeight.Medium); Dim(s.date, small = true) }; Text(s.state, color = if (s.done) Ink.good else Ink.dim) } } }
-        p.days.forEach { d -> Panel(d.title) { Dim(d.detail); Folding("Ver ejercicios") { Items(d.items) } } }
-        Dim("Para editar el plan o mover sesiones, usa la web y pasa aquí los cambios.", small = true)
-    }
-}
-
-@Composable fun ProposalScreen(nav: Nav) {
-    val model = LocalModel.current; val out = load<ProposalView>("proposal") ?: return
-    val p = out.value ?: return Page("Propuesta", back = nav::back) { Panel { Dim("No hay ninguna propuesta pendiente."); Action("Volver", nav::back) } }
-    var chosen by rememberSaveable(p.id) { mutableStateOf("") }; val start = p.starts.find { it.iso == chosen }?.iso ?: p.start
-    var ask by rememberSaveable { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
-    fun approve() { ask = ""; busy = true; model.act("approve", buildJsonObject { put("programId", p.id); put("startDate", start) }, "Plan activado", failed = { busy = false }) { nav.reset() } }
-    Page(p.name, p.sub, nav::back) {
-        Note(Notice("info", "Es una propuesta: revísala y apruébala cuando te convenza.")); p.fit?.let { Fit(it, nav) }
-        p.warnings.forEach { Note(Notice("warn", it)) }
-        if (p.changes.isNotEmpty()) Panel("Cambios incluidos") { p.changes.forEach { Text(it.title, fontWeight = FontWeight.Medium); Dim(it.detail) }; Dim("En la web puedes descartar cambios sueltos o editar los ejercicios.", small = true) }
-        Panel("Las 4 semanas") { p.phases.forEach { Column { Text(it.title, style = MaterialTheme.typography.titleSmall); Dim(it.detail) } } }
-        p.days.forEach { d -> Panel(d.title) { Dim(d.detail); Items(d.items) } }
-        Panel("Metas del mes") { Bullets(p.targets) }
-        Panel("Recuperación") { Bullets(p.recovery) }
-        Panel("Aprobar plan", hot = true) {
-            Group("¿Cuándo empiezas?") { Chips(p.starts.map { Option(it.iso, it.name) }, listOf(start)) { chosen = it } }
-            Dim("Las recomendaciones son orientativas y no sustituyen a un entrenador ni a un profesional sanitario.", small = true)
-            Action("Aprobar y empezar", { if (p.replaces != null) ask = "approve" else approve() }, Modifier.fillMaxWidth(), Kind.Main, !busy)
-            Action("Rechazar propuesta", { ask = "reject" }, Modifier.fillMaxWidth(), Kind.Danger, !busy)
-        }
-    }
-    if (ask == "approve") Confirm("Sustituir el plan actual", p.replaces.orEmpty(), "Sustituir", { ask = "" }) { approve() }
-    if (ask == "reject") Confirm("Rechazar propuesta", "Se archiva sin activarla. Podrás generar otra desde Hoy.", "Rechazar", { ask = "" }, true) { ask = ""; model.act("reject", buildJsonObject { put("programId", p.id) }) { nav.reset() } }
+/** Crea el informe del ciclo y la propuesta siguiente. El plan en marcha no cambia. */
+@Composable fun Evaluate(programId: String, label: String, nav: Nav, kind: Kind, ask: String? = null) {
+    val model = LocalModel.current; var busy by remember { mutableStateOf(false) }; var asking by rememberSaveable { mutableStateOf(false) }
+    fun go() { asking = false; busy = true; model.act("evaluate", args("programId" to programId), quiet = true, failed = { busy = false }) { busy = false; val id = it.result.getValue("reportId").jsonPrimitive.content; model.earned = it.notices; model.earnedBy = id; nav.open("report:$id") } }
+    Action(if (busy) "Analizando…" else label, { if (ask != null) asking = true else go() }, Modifier.fillMaxWidth(), kind, !busy)
+    if (asking) Confirm("Evaluar antes de tiempo", ask.orEmpty(), "Evaluar ahora", { asking = false }) { go() }
 }
