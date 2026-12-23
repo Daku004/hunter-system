@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useRegisterSW } from 'virtual:pwa-register/react'
 import { DataProvider, useData } from './ui/data'
 import { Layout } from './ui/Layout'
 import { Notices } from './ui/Notices'
@@ -42,10 +43,16 @@ class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
   }
 }
 
+/** Sin perfil no hay Layout, que es quien activa el modo sin conexión y avisa de versiones nuevas. */
+function FirstRun() {
+  useRegisterSW()
+  return <Setup />
+}
+
 function Screens() {
   const { profile, active, proposal, today } = useData()
   useEffect(() => { if (profile) void syncRewards().catch(console.error) }, [profile?.id, today])
-  if (!profile) return <Routes><Route path="*" element={<Setup />} /></Routes>
+  if (!profile) return <Routes><Route path="*" element={<FirstRun />} /></Routes>
   return (
     <Suspense fallback={<Loading />}>
       <Routes>

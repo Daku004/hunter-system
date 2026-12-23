@@ -1,0 +1,10 @@
+﻿HUNTER SYSTEM para Windows
+
+1. Extrae el ZIP entero en una carpeta.
+2. Haz doble clic en "HUNTER SYSTEM.bat". Se abre en tu navegador.
+3. Deja la ventana negra abierta mientras carga. Para tenerla como una aplicación más,
+   en Edge o Chrome abre el menú y elige "Instalar aplicación": después funciona sin este lanzador.
+
+Tus datos se guardan en el navegador, no en esta carpeta. Haz respaldos en Más > Pasar datos.
+Para actualizar, sustituye la carpeta por la nueva: los datos no cambian si usas el mismo navegador.
+Windows puede avisar de que el archivo viene de Internet.

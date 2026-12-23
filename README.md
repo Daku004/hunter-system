@@ -2,9 +2,18 @@
 
 Compañero personal de gimnasio con progresión tipo RPG. Crea un programa según tu perfil y **el equipo que tienes de verdad**, registra tus entrenamientos y cada mes propone ajustes que tú aceptas o rechazas.
 
-Es una PWA: se instala en el móvil o el ordenador y funciona sin conexión. No hay cuentas, servidores ni servicios de pago. Todos los datos se quedan en tu navegador.
+Hay una aplicación web instalable (PWA) para el ordenador y una nativa para Android. Las dos funcionan sin conexión y comparten las mismas reglas. No hay cuentas, servidores ni servicios de pago. Todos los datos se quedan en tu equipo.
 
-## Arranque rápido (Windows)
+## Descargar
+
+En la sección *Releases* de GitHub:
+
+- **Windows:** `hunter-system-escritorio-<versión>.zip`. Extráelo y abre `HUNTER SYSTEM.bat`. No necesita instalar nada.
+- **Android 8 o posterior:** `hunter-system-<versión>.apk`.
+
+El ZIP contiene `escritorio/` y, en `app/`, el resultado de `npm run build`.
+
+## Desde el código (Windows)
 
 Doble clic en `iniciar.bat`. La primera vez instala las dependencias y compila; después abre `http://localhost:4173`. Deja la ventana abierta mientras cargas la aplicación.
 
