@@ -29,7 +29,7 @@ export function SettingsPage() {
     <Page title="Ajustes y respaldo">
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Panel title="Copia de tus datos">
-          <p className="text-dim">Tus datos viven solo en este navegador. Guarda un respaldo de vez en cuando.</p><Link className="btn mt-3 mb-1" to="/transferir">Pasar datos a otro equipo</Link>
+          <p className="text-dim">Tus datos viven solo en este navegador. Guarda un respaldo de vez en cuando. El que se descarga aquí no va cifrado.</p><Link className="btn mt-3 mb-1" to="/transferir">Pasar datos o proteger con contraseña</Link>
           <p className="mt-2">{s.lastBackupAt ? `Último respaldo: ${fmtDay(toISO(new Date(s.lastBackupAt))).toLowerCase()}.` : 'Todavía no has hecho ningún respaldo.'}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn btn-main" onClick={() => attempt(async () => { const f = await backupFile(); download(f, f.name); await saveSettings({ lastBackupAt: Date.now() }) }, 'Respaldo descargado')}>Descargar respaldo</button>

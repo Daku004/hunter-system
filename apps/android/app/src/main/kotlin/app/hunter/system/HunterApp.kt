@@ -19,6 +19,7 @@ import androidx.lifecycle.AndroidViewModel
 import app.hunter.core.Engine
 import app.hunter.core.EngineException
 import app.hunter.data.Hunter
+import app.hunter.data.Lock
 import app.hunter.data.HunterDatabase
 import app.hunter.data.Package
 import app.hunter.data.Store
@@ -84,12 +85,14 @@ class HunterModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ── Transferencia
-    data class Received(val opened: Int = 0, val busy: Boolean = false, val error: String? = null, val done: List<String>? = null, val answers: Map<String, String> = emptyMap()) {
+    data class Received(val opened: Int = 0, val busy: Boolean = false, val error: String? = null, val done: List<String>? = null, val locked: Boolean = false, val answers: Map<String, String> = emptyMap()) {
         val input get() = buildJsonObject { putJsonObject("answers") { answers.forEach { (k, v) -> put(k, v) } } }
     }
     var received by mutableStateOf(Received())
     var sending by mutableStateOf(false)
     private var openings = 0
+    /** Archivo protegido a la espera de su contraseña. */
+    private var waiting: ByteArray? = null
     private val folder get() = File(app.cacheDir, "transferencia")
     /** Archivo ya creado, pendiente de guardar o compartir. */
     fun file(name: String) = File(folder, name)
@@ -107,11 +110,11 @@ class HunterModel(application: Application) : AndroidViewModel(application) {
         if (data == null) say("No se pudo leer la imagen.") else then(data)
     }
 
-    fun export(kind: String, peerId: String? = null, then: (String) -> Unit) {
+    fun export(kind: String, peerId: String? = null, secret: Pair<String, String>? = null, then: (String) -> Unit) {
         if (sending) return
         sending = true
         attempt({ sending = false }) {
-            val (name, bytes) = hunter.export(buildJsonObject { put("kind", kind); peerId?.let { put("peerId", it) } })
+            val (name, bytes) = hunter.export(buildJsonObject { put("kind", kind); peerId?.let { put("peerId", it) }; secret?.let { put("password", it.first); put("repeat", it.second) } })
             withContext(Dispatchers.IO) { folder.deleteRecursively(); folder.mkdirs(); file(name).writeBytes(bytes) }
             sending = false; then(name)
         }
@@ -136,13 +139,19 @@ class HunterModel(application: Application) : AndroidViewModel(application) {
                         out.toByteArray()
                     }
                 }
-                hunter.openFile(bytes)
+                waiting = bytes; hunter.openFile(bytes); waiting = null
                 Received(opened = ++openings)
+            } catch (_: Lock.NeedsPassword) { Received(locked = true)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { Received(error = if (e is EngineException || e is Package.FileException) e.message else "No se pudo leer el archivo.") }
         }
     }
+    fun unlock(password: String) {
+        val bytes = waiting ?: return closeFile()
+        received = Received(busy = true, locked = true)
+        app.scope.launch { received = try { hunter.openFile(bytes, password); waiting = null; Received(opened = ++openings) } catch (e: CancellationException) { throw e } catch (e: Exception) { Received(locked = true, error = readable(e)) } }
+    }
     fun answer(id: String, value: String) { received = received.copy(answers = received.answers + (id to value)) }
-    fun closeFile() { received = Received(); act("close") }
+    fun closeFile() { waiting = null; received = Received(); act("close") }
     /** `merge` combina; `restore` sustituye todo por el respaldo abierto. */
     fun finishFile(action: String) {
         if (received.busy) return

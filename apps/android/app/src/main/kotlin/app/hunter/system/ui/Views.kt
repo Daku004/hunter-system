@@ -48,7 +48,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class Peer(val id: String, val name: String)
 @Serializable data class Resolved(val title: String, val date: String, val kept: String, val discarded: String)
-@Serializable data class TransferView(val name: String, val open: Boolean, val profile: Boolean, val peers: List<Peer>, val undo: String? = null, val conflicts: List<Resolved>)
+@Serializable data class TransferView(val passwordHint: String, val name: String, val open: Boolean, val profile: Boolean, val peers: List<Peer>, val undo: String? = null, val conflicts: List<Resolved>)
 @Serializable data class RestoreInfo(val text: String, val replaces: Boolean)
 @Serializable data class Choice(val value: String, val label: String, val text: String)
 @Serializable data class Question(val id: String, val title: String, val detail: String? = null, val options: List<Choice>)

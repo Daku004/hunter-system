@@ -1,5 +1,10 @@
 package app.hunter.system.ui
 
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -169,6 +174,21 @@ enum class Kind { Main, Normal, Ghost, Danger }
     supportingText = (error?.ifEmpty { null } ?: hint)?.let { { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = keyboard), shape = RoundedCornerShape(3.dp),
     colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Ink.field, unfocusedContainerColor = Ink.field, errorContainerColor = Ink.field, unfocusedBorderColor = Ink.edge),
 )
+
+/** Contraseña que se puede mostrar para comprobarla. No se escribe en disco ni pasa por el corrector. */
+@Composable fun Secret(label: String, value: String, onChange: (String) -> Unit, hint: String? = null, onDone: (() -> Unit)? = null) {
+    var seen by remember { mutableStateOf(false) }
+    Column {
+        OutlinedTextField(
+            value, { if (it.length <= 100) onChange(it) }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, supportingText = hint?.let { { Text(it) } },
+            visualTransformation = if (seen) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
+            keyboardActions = KeyboardActions(onDone = onDone?.let { { it() } }), shape = RoundedCornerShape(3.dp), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Ink.field, unfocusedContainerColor = Ink.field, unfocusedBorderColor = Ink.edge),
+        )
+        Action(if (seen) "Ocultar" else "Mostrar", { seen = !seen }, kind = Kind.Ghost, tall = false, description = "${if (seen) "Ocultar" else "Mostrar"}: $label")
+    }
+}
+/** Interruptor con su texto: se toca la fila entera. */
+@Composable fun Switched(label: String, hint: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(label); Dim(hint, small = true) }; Switch(on, null) }
 
 @Composable fun Bullets(items: List<String>, numbered: Boolean = false) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { items.forEachIndexed { i, x -> Row { Text(if (numbered) "${i + 1}." else "•", Modifier.width(24.dp), color = Ink.dim); Text(x) } } }
 

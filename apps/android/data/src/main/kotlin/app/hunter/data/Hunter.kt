@@ -2,6 +2,7 @@ package app.hunter.data
 
 import app.hunter.core.Engine
 import app.hunter.core.Moment
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,18 +35,19 @@ class Hunter(private val engine: Engine, private val store: Store) {
     /** Vuelve a la copia previa a la última importación. */
     suspend fun undo() = turn.withLock { withContext(NonCancellable) { open(); perform("undo", buildJsonObject { put("copy", store.find(Store.SAFETY, "ultima") ?: JsonNull) }, Moment.current()) } }
 
-    /** Crea el archivo de transferencia y lo devuelve comprimido, con su nombre. */
+    /** Crea el archivo de transferencia y lo devuelve comprimido, con su nombre. Con `password`, también cifrado. */
     suspend fun export(input: JsonObject): Pair<String, ByteArray> = turn.withLock {
         withContext(NonCancellable) {
             open(); engine.files = mutableMapOf()
-            try { val out = perform("export", input, Moment.current()); out.result.getValue("file").jsonPrimitive.content to Package.pack(engine.files) } finally { engine.files = mutableMapOf() }
+            try { val out = perform("export", input, Moment.current()); out.result.getValue("file").jsonPrimitive.content to Package.pack(engine.files).let { zip -> val key = input["password"] as? JsonPrimitive; if (key == null) zip else withContext(Dispatchers.Default) { Lock.lock(zip, key.content) } } } finally { engine.files = mutableMapOf() }
         }
     }
 
     /** Lee y valida un archivo. No cambia ningún dato. */
-    suspend fun openFile(bytes: ByteArray) = turn.withLock {
+    suspend fun openFile(file: ByteArray, password: String? = null) = turn.withLock {
         withContext(NonCancellable) {
             open()
+            val bytes = if (!Lock.isLocked(file)) file else { password ?: throw Lock.NeedsPassword(); withContext(Dispatchers.Default) { Lock.unlock(file, password) } }
             val json = Package.json(bytes)
             engine.files = if (json == null) Package.unpack(bytes).toMutableMap() else mutableMapOf()
             try { perform("open", if (json == null) Engine.NOTHING else buildJsonObject { put("json", JsonPrimitive(json)) }, Moment.current()) } finally { engine.files = mutableMapOf() }

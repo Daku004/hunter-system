@@ -28,7 +28,9 @@ import kotlinx.serialization.json.put
     val model = LocalModel.current; val context = LocalContext.current; val t = load<TransferView>("transfer")?.value ?: return
     var ready by rememberSaveable { mutableStateOf("") }; var name by rememberSaveable { mutableStateOf(t.name) }; var undo by rememberSaveable { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri -> if (uri != null) model.save(ready, uri) }
-    fun make(kind: String, peer: String? = null) = model.export(kind, peer) { ready = it; save.launch(it) }
+    // Sin rememberSaveable: Android escribiría la contraseña en disco.
+    var protect by remember { mutableStateOf(false) }; var password by remember { mutableStateOf("") }; var repeat by remember { mutableStateOf("") }
+    fun make(kind: String, peer: String? = null) = model.export(kind, peer, if (protect) password to repeat else null) { ready = it; save.launch(it) }
     fun share() {
         val file = model.file(ready)
         if (!file.exists()) { ready = ""; return model.say("Vuelve a crear el archivo.") }
@@ -46,9 +48,16 @@ import kotlinx.serialization.json.put
                 Text("Archivo preparado", fontWeight = FontWeight.Medium); Dim(ready)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Action("Compartir", ::share, icon = "share", tall = false); Action("Guardar en…", { save.launch(ready) }, tall = false) }
             }
-            Dim("El archivo no va cifrado e incluye tus limitaciones físicas y tu historial. Envíalo solo a equipos tuyos.", small = true)
+            Dim(if (protect) "El archivo irá cifrado con tu contraseña." else "El archivo no va cifrado e incluye tus limitaciones físicas y tu historial. Envíalo solo a equipos tuyos o protégelo con contraseña.", small = true)
         }
         Receive()
+        Panel("Contraseña (opcional)") {
+            Switched("Proteger los archivos con contraseña", "Se aplica a lo que guardes desde esta pantalla, también al respaldo.", protect) { protect = it; password = ""; repeat = "" }
+            if (protect) {
+                Secret("Contraseña", password, { password = it }, t.passwordHint); Secret("Repite la contraseña", repeat, { repeat = it })
+                Note(Notice("warn", "Si la olvidas, nadie podrá abrir ese archivo. No se guarda en ningún sitio."))
+            }
+        }
         Panel("Respaldo completo") { Dim("Una copia de todo, también de los ajustes de este teléfono, para guardarla o restaurarla más adelante."); Action("Guardar respaldo", { make("respaldo") }, enabled = !model.sending) }
         Panel("Deshacer") {
             if (t.undo == null) Dim("Antes de cada importación se guarda una copia para poder volver atrás.")
@@ -68,8 +77,15 @@ import kotlinx.serialization.json.put
     Panel(if (first) "Ya uso HUNTER SYSTEM en otro equipo" else "Recibir") {
         Dim(if (first) "Abre aquí el archivo que guardaste en él y sigue donde lo dejaste." else "Abre un archivo .hunter o un respaldo .json. Verás qué cambia antes de guardar nada.")
         Action(if (r.opened > 0) "Abrir otro archivo" else "Abrir archivo", { pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), if (first || r.opened > 0) Kind.Normal else Kind.Main, !r.busy)
-        if (r.busy && r.opened == 0) Dim("Comprobando el archivo…")
+        if (r.busy && r.opened == 0 && !r.locked) Dim("Comprobando el archivo…")
         r.error?.let { Note(Notice("bad", it)) }
+        if (r.locked) {
+            var key by remember { mutableStateOf("") }
+            Text("El archivo está protegido.")
+            Secret("Contraseña del archivo", key, { key = it }) { if (key.isNotEmpty() && !r.busy) model.unlock(key) }
+            Action(if (r.busy) "Abriendo…" else "Abrir con contraseña", { model.unlock(key) }, Modifier.fillMaxWidth(), Kind.Main, key.isNotEmpty() && !r.busy)
+            Action("Cancelar", model::closeFile, Modifier.fillMaxWidth(), Kind.Ghost, !r.busy)
+        }
         r.done?.let { Text("Datos guardados", fontWeight = FontWeight.Medium); Bullets(it) }
         val p = if (r.opened > 0) load<Preview>("preview", r.input, r.opened)?.value else null
         if (p != null) {

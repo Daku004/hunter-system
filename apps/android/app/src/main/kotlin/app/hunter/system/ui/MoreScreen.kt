@@ -45,7 +45,7 @@ import kotlinx.serialization.json.put
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun SettingsScreen(nav: Nav) {
     val model = LocalModel.current; val context = LocalContext.current; val s = load<Preferences>("settings")?.value ?: return
-    @Composable fun Toggle(label: String, hint: String, key: String, on: Boolean, then: (Boolean) -> Unit = {}) = Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch) { model.act("settings", buildJsonObject { put(key, it) }); then(it) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(label); Dim(hint, small = true) }; Switch(on, null) }
+    @Composable fun Toggle(label: String, hint: String, key: String, on: Boolean, then: (Boolean) -> Unit = {}) = Switched(label, hint, on) { model.act("settings", buildJsonObject { put(key, it) }); then(it) }
     var panel by rememberSaveable { mutableStateOf("") }; val ask = rememberLauncherForActivityResult(RequestPermission()) { model.resumed++ }
     if (panel == "wipe") Confirm("Borrar todos mis datos", "Se borran tu perfil, tu plan, el historial y el Arsenal de este teléfono. Queda una copia para recuperarlos desde la pantalla de inicio, hasta que importes o borres otra vez.", "Borrar todo", { panel = "" }, true) { panel = ""; model.rest.stop(); model.act("wipe", done = "Datos borrados") }
     if (panel == "time") { val t = rememberTimePickerState(s.reminderTime.substringBefore(':').toInt(), s.reminderTime.substringAfter(':').toInt(), true)

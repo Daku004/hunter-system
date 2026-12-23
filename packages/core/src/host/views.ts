@@ -18,6 +18,7 @@ import { fmtDone, fmtLoad, fmtReps, fmtRest } from '@hunter/core/training/load'
 import { currentWeek, cycleEnd, cycleFinished, nextSlot, programSessions, slotState } from '@hunter/core/training/schedule'
 import { alternatives, matchLabel, matchLevel } from '@hunter/core/training/selection'
 import { merge } from '@hunter/core/transfer/merge'
+import { MIN_PASSWORD } from '@hunter/core/transfer/lock'
 import type { Kind } from '@hunter/core/transfer/package'
 import { arsenalViews } from './arsenal'
 import { journeyViews } from './journey'
@@ -155,7 +156,7 @@ export const views = {
   },
   settings: (c: Ctx) => { const s = settingsOf(c.db); return { restSound: s.restSound, restVibrate: s.restVibrate, reduceMotion: s.reduceMotion, reminders: s.reminders, reminderTime: s.reminderTime, backup: journeyViews.backup(c).last } },
   transfer: (c: Ctx) => ({
-    name: syncOf(c).name, open: c.db.sessions.some((s) => s.status === 'activa'), profile: !!c.db.profile[0], peers: c.db.peers.map((p) => ({ id: p.id, name: p.name })), undo: c.db.undo[0] ? when(c.db.undo[0].at) : null,
+    name: syncOf(c).name, passwordHint: `Al menos ${MIN_PASSWORD} caracteres.`, open: c.db.sessions.some((s) => s.status === 'activa'), profile: !!c.db.profile[0], peers: c.db.peers.map((p) => ({ id: p.id, name: p.name })), undo: c.db.undo[0] ? when(c.db.undo[0].at) : null,
     conflicts: [...c.db.conflicts].sort((a, b) => b.at - a.at).slice(0, 50).map((x) => ({ title: x.title, date: fmtShort(toISO(new Date(x.at))), kept: x.kept, discarded: x.discarded })),
   }),
   /** Qué cambiaría el archivo abierto con las respuestas dadas. */

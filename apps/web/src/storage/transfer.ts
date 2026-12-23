@@ -2,22 +2,26 @@
 import { unzip, zip, type Unzipped } from 'fflate'
 import { merge, type MergeResult } from '@hunter/core/transfer/merge'
 import { asBackup, LIMITS, PATH, readPackage, writePackage, type Files, type Kind, type Package } from '@hunter/core/transfer/package'
+import { passwordProblem } from '@hunter/core/transfer/lock'
 import { TABLES, type Backup } from '@hunter/core/transfer/backup'
 import { DEFAULT_SETTINGS } from '@hunter/core/domain/defaults'
 import { env } from '@/lib/env'
 import { syncRewards } from './actions'
 import { createBackup, parseBackup, restoreBackup } from './backup'
 import { PLATFORM, readState, saveState, syncTables } from './marks'
+import { isLocked, lock, unlock } from './lock'
 import { db, type Peer } from './db'
 
 export type { Package }
-const APP_VERSION = '1.1.0'
+const APP_VERSION = '1.2.0'
 const readAll = async () => Object.fromEntries(await Promise.all(TABLES.map(async (t) => [t, await db.table(t).toArray()]))) as unknown as Backup['data']
 export const renameDevice = async (name: string) => { await db.transaction('rw', syncTables, async () => { if (!(await db.sync.get('me'))) await saveState(await readState()); await db.sync.update('me', { name: name.trim().slice(0, 40) || 'Navegador' }) }) }
 
 // ── Exportar
-export async function exportPackage(kind: Kind, peer?: Peer): Promise<{ file: File; records: number }> {
-  const e = env()
+/** Con `secret`, el archivo sale cifrado. La contraseña no se guarda en ningún sitio. */
+export async function exportPackage(kind: Kind, peer?: Peer, secret?: { password: string; repeat: string }): Promise<{ file: File; records: number }> {
+  const e = env(), problem = secret && passwordProblem(secret.password, secret.repeat)
+  if (problem) throw new Error(problem)
   const out = await db.transaction('rw', [...TABLES.map((t) => db.table(t)), ...syncTables], async () => {
     const state = await readState(), name = (await db.sync.get('me'))?.name ?? 'Navegador'
     const r = writePackage({ data: await readAll(), state, kind, device: { name, platform: PLATFORM, appVersion: APP_VERSION }, env: e, peerKnows: peer?.knows })
@@ -26,16 +30,23 @@ export async function exportPackage(kind: Kind, peer?: Peer): Promise<{ file: Fi
   })
   if (!out.records) throw new Error('No hay nada nuevo para ese equipo.')
   // Las fotos ya vienen comprimidas.
-  const bytes = await new Promise<Uint8Array>((ok, no) => zip(Object.fromEntries(Object.entries(out.files).map(([p, b]) => [p, [b, { level: p.startsWith('media/') ? 0 : 6 }]])) as never, (err, d) => (err ? no(new Error('No se pudo crear el archivo.')) : ok(d))))
+  const plain = await new Promise<Uint8Array>((ok, no) => zip(Object.fromEntries(Object.entries(out.files).map(([p, b]) => [p, [b, { level: p.startsWith('media/') ? 0 : 6 }]])) as never, (err, d) => (err ? no(new Error('No se pudo crear el archivo.')) : ok(d))))
+  const bytes = secret ? await lock(plain, secret.password) : plain
   const label = { respaldo: 'respaldo', transferencia: 'transferencia', incremental: 'novedades' }[kind]
   return { file: new File([bytes as BlobPart], `hunter-${label}-${e.today}.hunter`, { type: 'application/octet-stream' }), records: out.records }
 }
 
 // ── Abrir
 export type Opened = { type: 'hunter'; pkg: Package; backup?: Backup } | { type: 'json'; backup: Backup }
-export async function openFile(f: File): Promise<Opened> {
+/** El archivo pide contraseña y no se ha dado ninguna. */
+export class NeedsPassword extends Error {}
+export async function openFile(f: File, password?: string): Promise<Opened> {
   if (f.size > LIMITS.total) throw new Error('El archivo es demasiado grande.')
-  const bytes = new Uint8Array(await f.arrayBuffer())
+  let bytes = new Uint8Array(await f.arrayBuffer())
+  if (isLocked(bytes)) {
+    if (password === undefined) throw new NeedsPassword('El archivo pide contraseña.')
+    bytes = new Uint8Array(await unlock(bytes, password))
+  }
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
     if (bytes[0] !== 0x7b) throw new Error('El archivo no es de HUNTER SYSTEM.')
     return { type: 'json', backup: parseBackup(new TextDecoder().decode(bytes)) }

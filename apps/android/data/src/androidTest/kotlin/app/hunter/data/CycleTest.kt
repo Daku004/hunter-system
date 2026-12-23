@@ -135,6 +135,28 @@ class CycleTest {
         assertEquals(before, p.store.all())
     }
 
+    @Test fun un_archivo_con_contrasena_solo_se_abre_con_ella() = runBlocking {
+        val p = phone("a.db"); p.signUp(); p.train()
+        fun ask(kind: String, password: String, repeat: String = password) = buildJsonObject { put("kind", kind); put("password", password); put("repeat", repeat) }
+        for ((a, b) in listOf("corta" to "corta", "una clave larga" to "otra clave larga")) try { p.hunter.export(ask("transferencia", a, b)); fail("Se aceptó «$a»") } catch (_: EngineException) { }
+        val key = "Contraseña ñandú 🔒"; val (_, file) = p.hunter.export(ask("transferencia", key))
+        assertTrue(Lock.isLocked(file)); assertFalse(String(file, Charsets.ISO_8859_1).contains("manifest.json"))
+        val q = phone("b.db"); val before = q.store.all()
+        try { q.hunter.openFile(file); fail("Se abrió sin contraseña") } catch (_: Lock.NeedsPassword) { }
+        for ((bytes, k) in listOf(file to "otra", file to "", file.copyOf(file.size - 1) to key, file.copyOf(30) to key, file.clone().also { it[8] = 0x7f } to key, file.clone().also { it[20] = (it[20] + 1).toByte() } to key))
+            try { q.hunter.openFile(bytes, k); fail("Se abrió un archivo que no debía") } catch (_: Package.FileException) { }
+        assertEquals(before, q.store.all())
+        // La ñ escrita con dos caracteres es la misma contraseña.
+        q.hunter.openFile(file, java.text.Normalizer.normalize(key, java.text.Normalizer.Form.NFD)); q.act("merge") { putJsonObject("answers") {} }
+        assertEquals(1, q.sessions().size)
+    }
+
+    @Test fun abre_lo_que_cifra_la_web() {
+        val v = Json.parseToJsonElement(InstrumentationRegistry.getInstrumentation().context.assets.open("lock.json").bufferedReader().use { it.readText() }).jsonObject
+        val bytes = java.util.Base64.getDecoder().decode(v.text("file"))
+        assertEquals(v.text("text"), String(Lock.unlock(bytes, v.text("password")), Charsets.UTF_8))
+    }
+
     @Test fun los_registros_grandes_y_los_invalidos() = runBlocking {
         val p = phone("a.db"); p.signUp()
         val long = "💪á".repeat(1_500_000)

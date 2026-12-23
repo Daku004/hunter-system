@@ -6,8 +6,10 @@ import * as A from '@/storage/actions'
 import * as G from '@/storage/arsenal'
 import { createBackup, restoreBackup, undoRestore, wipeAll } from '@/storage/backup'
 import { db } from '@/storage/db'
-import { applyMerge, exportPackage, openFile, preview, renameDevice, restoreOpened, type Package } from '@/storage/transfer'
+import { applyMerge, exportPackage, NeedsPassword, openFile, preview, renameDevice, restoreOpened, type Package } from '@/storage/transfer'
 import { today } from '@/lib/env'
+import { isLocked, unlock } from '@/storage/lock'
+import vector from '../../../spec/lock/lock.json'
 import { GEAR } from '@hunter/core/data/equipment'
 import { profile } from '@hunter/core/testing/fixtures'
 
@@ -80,4 +82,19 @@ it('rechaza archivos dañados, ajenos o con rutas extrañas sin tocar los datos'
   const many = zipSync(Object.fromEntries(Array.from({ length: 3001 }, (_, i) => [`media/${String(i).padStart(64, '0')}.jpg`, new Uint8Array()])))
   await expect(openFile(file(many))).rejects.toThrow('demasiado grande')
   expect((await createBackup()).data).toEqual(was.data)
+})
+it('un archivo con contraseña solo se abre con ella', async () => {
+  await train(0); const password = 'Contraseña ñandú 🔒', secret = { password, repeat: password }
+  await expect(exportPackage('transferencia', undefined, { password: 'corta', repeat: 'corta' })).rejects.toThrow('al menos 8')
+  await expect(exportPackage('transferencia', undefined, { password, repeat: 'otra cosa' })).rejects.toThrow('no coinciden')
+  const f = (await exportPackage('transferencia', undefined, secret)).file, bytes = new Uint8Array(await f.arrayBuffer()), file = (b: Uint8Array) => new File([b as BlobPart], 'x.hunter')
+  expect(isLocked(bytes)).toBe(true); expect(new TextDecoder('latin1').decode(bytes)).not.toContain('manifest.json')
+  const changed = (i: number, v: number) => { const b = bytes.slice(); b[i] = v; return b }
+  await expect(openFile(f)).rejects.toBeInstanceOf(NeedsPassword)
+  for (const [b, k] of [[bytes, 'otra'], [bytes, ''], [bytes.slice(0, -1), password], [bytes.slice(0, 30), password], [changed(8, 0x7f), password], [changed(20, bytes[20] ^ 1), password]] as const) await expect(openFile(file(b), k)).rejects.toThrow(/dañado/)
+  await clear(); const o = await openFile(f, password.normalize('NFD')); if (o.type !== 'hunter') throw new Error('json')
+  await applyMerge(o.pkg, {}); expect(await db.sessions.count()).toBe(1)
+})
+it('abre el archivo cifrado de referencia, que Android también abre', async () => {
+  expect(new TextDecoder().decode(await unlock(Uint8Array.from(atob(vector.file), (c) => c.charCodeAt(0)), vector.password))).toBe(vector.text)
 })

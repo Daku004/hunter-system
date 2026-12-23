@@ -12,6 +12,7 @@ import * as Plan from '@hunter/core/rules/plan'
 import * as Live from '@hunter/core/rules/session'
 import { TABLES, makeBackup, parseBackup, type Backup } from '@hunter/core/transfer/backup'
 import { merge } from '@hunter/core/transfer/merge'
+import { passwordProblem } from '@hunter/core/transfer/lock'
 import { asBackup, readPackage, writePackage, type Kind } from '@hunter/core/transfer/package'
 import { newState, reborn, type SyncState } from '@hunter/core/transfer/sync'
 import { apply, dataOf, exercisesOf, find, inventory, settingsOf, snapshot, syncOf, world, type Changes, type Ctx } from './state'
@@ -126,8 +127,10 @@ export const actions = {
 
   // ── Transferencia
   renameDevice: (c: Ctx, i: { name: string }): Outcome => ({ changes: { put: { sync: [{ ...syncOf(c), name: i.name.trim().slice(0, 40) || c.os.device }] } } }),
-  /** Deja los archivos en `os.files`; comprimirlos es cosa de la plataforma. */
-  export: (c: Ctx, i: { kind: Kind; peerId?: string }): Outcome => {
+  /** Deja los archivos en `os.files`; comprimirlos y cifrarlos es cosa de la plataforma. La contraseña solo se comprueba. */
+  export: (c: Ctx, i: { kind: Kind; peerId?: string; password?: string; repeat?: string }): Outcome => {
+    const problem = i.password === undefined ? '' : passwordProblem(i.password, i.repeat ?? '')
+    if (problem) throw new Error(problem)
     const me = syncOf(c), { id, name, ...state } = me, peer = i.peerId ? find(c.db.peers, i.peerId, 'Ese equipo ya no está en la lista.') : undefined
     const r = writePackage({ data: dataOf(c.db), state, kind: i.kind, device: { name, platform: c.os.name, appVersion: c.os.version }, env: c.env, peerKnows: peer?.knows, hash: c.os.sha256 })
     if (!r.records) throw new Error('No hay nada nuevo para ese equipo.')

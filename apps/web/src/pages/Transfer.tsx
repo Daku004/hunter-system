@@ -6,8 +6,10 @@ import { fmtDay, fmtShort, toISO } from '@hunter/core/lib/dates'
 import { saveSettings } from '@/storage/actions'
 import { undoRestore } from '@/storage/backup'
 import { db, type Peer } from '@/storage/db'
-import { applyMerge, exportPackage, openFile, preview, renameDevice, restoreOpened, type Opened } from '@/storage/transfer'
+import { canLock } from '@/storage/lock'
+import { applyMerge, exportPackage, NeedsPassword, openFile, preview, renameDevice, restoreOpened, type Opened } from '@/storage/transfer'
 import type { Kind } from '@hunter/core/transfer/package'
+import { MAX_PASSWORD, MIN_PASSWORD } from '@hunter/core/transfer/lock'
 import { canShareFile, download } from '@/lib/files'
 import { attempt } from '@/ui/noticeQueue'
 import { useData } from '@/ui/data'
@@ -20,9 +22,10 @@ export function Transfer() {
   const d = useData()
   const me = useLiveQuery(() => db.sync.get('me'), []), peers = useLiveQuery(() => db.peers.toArray(), []), safety = useLiveQuery(() => db.safety.get('ultima'), []), log = useLiveQuery(() => db.conflicts.orderBy('at').reverse().limit(50).toArray(), [])
   const [busy, setBusy] = useState(false), [ready, setReady] = useState<{ file: File; records: number } | null>(null)
+  const [secret, setSecret] = useState<{ password: string; repeat: string } | null>(null)
   const make = async (kind: Kind, peer?: Peer) => {
     setBusy(true); setReady(null)
-    const r = await attempt(() => exportPackage(kind, peer))
+    const r = await attempt(() => exportPackage(kind, peer, secret ?? undefined))
     if (r) { download(r.file, r.file.name); setReady(r); if (kind === 'respaldo') await attempt(() => saveSettings({ lastBackupAt: Date.now() })) }
     setBusy(false)
   }
@@ -38,15 +41,30 @@ export function Transfer() {
           </div>
           {!!peers?.length && <p className="mt-2 text-sm text-dim">Lo nuevo se calcula desde el último archivo que recibiste de ese equipo. Si dudas, envía todo: no se duplica nada.</p>}
           {ready && <div role="status" className="mt-3 border border-edge p-3"><p><b className="font-medium">Archivo guardado</b></p><p className="num break-all text-dim">{ready.file.name}, {(ready.file.size / 1024).toFixed(0)} KB</p>{canShareFile(ready.file) && <button className="btn mt-2" onClick={() => navigator.share({ files: [ready.file] }).catch(() => {})}><Icon name="share" size={18} />Compartir</button>}</div>}
-          <p className="mt-3 text-sm text-dim">El archivo no va cifrado e incluye tus limitaciones físicas y tu historial. Envíalo solo a equipos tuyos.</p>
+          <p className="mt-3 text-sm text-dim">{secret ? 'El archivo irá cifrado con tu contraseña.' : 'El archivo no va cifrado e incluye tus limitaciones físicas y tu historial. Envíalo solo a equipos tuyos o protégelo con contraseña.'}</p>
         </Panel>
         <Receive />
+        <Panel title="Contraseña (opcional)">
+          <label className="flex min-h-12 items-center justify-between gap-4"><span>Proteger los archivos con contraseña<span className="block text-sm text-dim">Se aplica a lo que guardes desde esta pantalla, también al respaldo.</span></span><input type="checkbox" className="size-6 shrink-0 accent-[#38b6ff]" disabled={!canLock()} checked={!!secret} onChange={(e) => setSecret(e.target.checked ? { password: '', repeat: '' } : null)} /></label>
+          {!canLock() && <p className="text-sm text-dim">Solo está disponible si abres la aplicación desde HTTPS o localhost.</p>}
+          {secret && <div className="mt-3 space-y-3">
+            <Secret label="Contraseña" hint={`Al menos ${MIN_PASSWORD} caracteres.`} value={secret.password} onChange={(password) => setSecret({ ...secret, password })} />
+            <Secret label="Repite la contraseña" value={secret.repeat} onChange={(repeat) => setSecret({ ...secret, repeat })} />
+            <Warn>Si la olvidas, nadie podrá abrir ese archivo. No se guarda en ningún sitio.</Warn>
+          </div>}
+        </Panel>
         <Panel title="Respaldo completo"><p className="text-dim">Una copia de todo, también de los ajustes de este equipo, para guardarla o restaurarla más adelante.</p><button className="btn mt-3" disabled={busy} onClick={() => make('respaldo')}>Guardar respaldo</button></Panel>
         <Panel title="Deshacer">{safety ? <><p className="text-dim">Hay una copia de cómo estaban tus datos el {when(safety.at)}, antes del último cambio importante. Al recuperarla se pierde lo registrado después.</p><Undo /></> : <p className="text-dim">Antes de cada importación se guarda una copia para poder volver atrás.</p>}</Panel>
       </div>
       {!!log?.length && <Panel title="Conflictos resueltos"><p className="text-dim">Lo que descartaste al elegir se conserva aquí para consultarlo.</p><ul className="mt-2 divide-y divide-edge">{log.map((c) => <li key={c.id} className="py-3"><p><b className="font-medium">{c.title}</b> <span className="text-sm text-dim">{fmtShort(toISO(new Date(c.at)))}</span></p><dl className="mt-1 grid gap-2 sm:grid-cols-2"><div><dt className="text-sm text-dim">Se quedó</dt><dd className="num whitespace-pre-line">{c.kept}</dd></div><div><dt className="text-sm text-dim">Se descartó</dt><dd className="num whitespace-pre-line text-dim">{c.discarded}</dd></div></dl></li>)}</ul></Panel>}
     </Page>
   )
+}
+
+/** Contraseña que se puede mostrar para comprobarla. */
+function Secret({ label, hint, value, onChange, fresh = true }: { label: string; hint?: string; value: string; onChange: (v: string) => void; fresh?: boolean }) {
+  const [seen, setSeen] = useState(false)
+  return <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><Field label={label} hint={hint}><input className="field" type={seen ? 'text' : 'password'} autoComplete={fresh ? 'new-password' : 'off'} autoCapitalize="off" spellCheck={false} maxLength={MAX_PASSWORD} value={value} onChange={(e) => onChange(e.target.value)} /></Field></div><button type="button" className="btn mt-7" aria-pressed={seen} aria-label={`Mostrar: ${label}`} onClick={() => setSeen(!seen)}>{seen ? 'Ocultar' : 'Mostrar'}</button></div>
 }
 
 function Undo() {
@@ -59,13 +77,15 @@ export function Receive({ first }: { first?: boolean }) {
   const d = useData(), nav = useNavigate(), input = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState<Opened | null>(null), [answers, setAnswers] = useState<Record<string, string>>({}), [res, setRes] = useState<MergeResult | null>(null), [same, setSame] = useState(false)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState<string[] | null>(null), [replace, setReplace] = useState(false)
+  const [locked, setLocked] = useState<File | null>(null), [password, setPassword] = useState('')
   const hunter = useLiveQuery(() => db.sync.get('me'), [])
-  const reset = () => { setOpen(null); setRes(null); setAnswers({}); setSame(false); setError('') }
-  const run = async <T,>(fn: () => Promise<T>) => { setBusy(true); setError(''); try { return await fn() } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo completar.'); return undefined } finally { setBusy(false) } }
-  const load = async (f: File) => {
-    reset(); setDone(null)
-    const o = await run(() => openFile(f))
+  const reset = () => { setOpen(null); setRes(null); setAnswers({}); setSame(false); setError(''); setLocked(null); setPassword('') }
+  const run = async <T,>(fn: () => Promise<T>) => { setBusy(true); setError(''); try { return await fn() } catch (e) { if (e instanceof NeedsPassword) return undefined; setError(e instanceof Error ? e.message : 'No se pudo completar.'); return undefined } finally { setBusy(false) } }
+  const load = async (f: File, key?: string) => {
+    if (key === undefined) { reset(); setDone(null) }
+    const o = await run(async () => { try { return await openFile(f, key) } catch (e) { if (e instanceof NeedsPassword) setLocked(f); throw e } })
     if (!o) return
+    setLocked(null); setPassword('')
     setOpen(o)
     if (o.type === 'hunter') { const r = await run(() => preview(o.pkg, {})); if (r) setRes(r) }
   }
@@ -90,6 +110,12 @@ export function Receive({ first }: { first?: boolean }) {
         {error && <div className="mt-3"><Warn tone="bad">{error}</Warn></div>}
         {done && <div className="mt-3 border border-edge p-3"><p className="font-medium">Datos guardados</p><ul className="mt-1 list-disc space-y-1 pl-5 text-dim">{done.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       </div>
+      {locked && <form className="mt-4 space-y-3 border-t border-edge pt-3" onSubmit={(e) => { e.preventDefault(); void load(locked, password) }}>
+        <p>«{locked.name}» está protegido.</p>
+        <Secret label="Contraseña del archivo" fresh={false} value={password} onChange={setPassword} />
+        <button className="btn btn-main w-full" disabled={busy || !password}>Abrir con contraseña</button>
+        <button type="button" className="btn btn-ghost w-full" onClick={reset}>Cancelar</button>
+      </form>}
       {m && <div className="mt-4 border-t border-edge pt-3">
         <p><b className="font-medium">{KIND[m.kind]} de «{m.installation.name}»</b></p>
         <p className="text-dim">{m.about.alias}, {when(Date.parse(m.exportedAt))}. {m.about.sessions} {m.about.sessions === 1 ? 'entrenamiento' : 'entrenamientos'}{m.about.from && ` entre el ${fmtShort(m.about.from)} y el ${fmtShort(m.about.to!)}`}.</p>
